@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Face paint</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+    background: radial-gradient(circle at 30% 20%, #5b5560, #2a262c 70%);
+    display: flex; align-items: center; justify-content: center; color: #1c1c1e; padding: 2vh 0;
+  }
+  .modal { width: min(1360px, 97vw); background: #f7f6f4; border-radius: 28px; padding: 26px 30px 22px; box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+  h1 { margin: 0 0 12px; font-size: 26px; font-weight: 600; letter-spacing: -.01em; }
+  .hint { display: inline-block; font-size: 12.5px; color: #555; border: 1px solid #dedbd6; border-radius: 999px; padding: 7px 14px; margin-bottom: 16px; background: #fff; }
+  .main { display: grid; grid-template-columns: 210px 1fr 300px; gap: 18px; align-items: start; }
+  .designs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .card { background: #e9e7e4; border-radius: 12px; cursor: grab; position: relative; overflow: hidden; border: 2px solid transparent; transition: transform .12s; }
+  .card:hover { transform: translateY(-2px); }
+  .card canvas { width: 100%; display: block; }
+  .card span { position: absolute; left: 6px; bottom: 5px; font-size: 10.5px; background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 6px; }
+  .card i { position: absolute; right: 6px; top: 5px; font-style: normal; font-size: 9px; text-transform: uppercase; letter-spacing: .05em; background: #1c1c1e; color: #fff; padding: 2px 5px; border-radius: 5px; }
+  .card i.paint { background: #b8475a; }
+  .stage { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 14px; overflow: hidden; background: #ccc; box-shadow: 0 0 0 1px #d6d3ce; touch-action: none; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  .stage.drop::after { content: "Drop on your face"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 600; color: #fff; background: rgba(28,28,30,.3); border: 3px dashed #fff; border-radius: 14px; pointer-events: none; }
+  .labels { position: absolute; inset: 0; pointer-events: none; }
+  .labels div { position: absolute; font-size: 12px; font-weight: 600; color: #fff; background: rgba(0,0,0,.55); padding: 3px 9px; border-radius: 7px; }
+  .status { position: absolute; left: 12px; top: 12px; font-size: 12px; color: #fff; background: rgba(0,0,0,.5); padding: 5px 10px; border-radius: 8px; pointer-events: none; }
+  .status:empty { display: none; }
+  .start { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; background: #e4e1dc; }
+  .start p { margin: 0 0 6px; color: #555; font-size: 14px; }
+  button { font: inherit; border: 0; cursor: pointer; border-radius: 999px; padding: 10px 18px; background: #1c1c1e; color: #fff; font-size: 14px; }
+  button.ghost { background: #fff; color: #1c1c1e; box-shadow: inset 0 0 0 1px #d6d3ce; }
+  button.ghost.on { background: #1c1c1e; color: #fff; box-shadow: none; }
+  button:disabled { opacity: .4; cursor: default; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; align-items: center; }
+  .tools button { padding: 7px 12px; font-size: 12.5px; }
+  .looks { display: flex; gap: 8px; align-items: center; min-height: 64px; }
+  .looks .look { position: relative; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 1px #d6d3ce; cursor: pointer; background: #fff; }
+  .looks .look img { width: 100%; height: 100%; object-fit: cover; }
+  .looks .look b { position: absolute; left: 4px; bottom: 3px; font-size: 10px; background: rgba(255,255,255,.85); padding: 0 4px; border-radius: 4px; }
+  .looks .look button { position: absolute; right: 2px; top: 2px; padding: 0 5px; font-size: 11px; line-height: 16px; background: rgba(0,0,0,.6); }
+  .looks .muted { margin-left: 4px; }
+  .muted { color: #888; font-size: 11.5px; line-height: 1.4; }
+  .flat { width: 100%; aspect-ratio: 1; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px #e3e0db; position: relative; overflow: hidden; touch-action: none; }
+  .flat canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .flat.drop { box-shadow: inset 0 0 0 3px #1c1c1e; }
+  .side h3 { font-size: 13px; margin: 12px 0 6px; color: #555; font-weight: 600; }
+  .seg { display: flex; background: #e9e7e4; border-radius: 999px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; padding: 6px 0; font-size: 12.5px; background: transparent; color: #1c1c1e; }
+  .seg button.on { background: #1c1c1e; color: #fff; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+  .swatches button { width: 26px; height: 26px; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+  .swatches button.on { outline: 2px solid #1c1c1e; outline-offset: 2px; }
+  .swatches input { width: 26px; height: 26px; border: 0; padding: 0; background: none; cursor: pointer; }
+  .row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #555; }
+  .row input[type=range] { flex: 1; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div class="modal">
+  <h1>Paint your face.</h1>
+  <div class="hint">✦ Drag a design onto your face, or paint straight on yourself or on the flat face. Save looks to compare them side by side, live.</div>
+  <div class="main">
+    <div class="designs" id="designs"></div>
+    <div>
+      <div class="stage" id="stage">
+        <canvas id="gl"></canvas>
+        <div class="labels" id="labels"></div>
+        <div class="status" id="status"></div>
+        <div class="start" id="start">
+          <p>Your camera stays on this device. Nothing is uploaded.</p>
+          <button id="btnCam">Start camera</button>
+          <button class="ghost" id="btnDemo">Try with demo head</button>
+        </div>
+      </div>
+      <div class="tools">
+        <button id="btnSave">Save look</button>
+        <button class="ghost" id="btnCompare" disabled>Compare live</button>
+        <button class="ghost" id="btnUndo">Undo</button>
+        <button class="ghost" id="btnClear">Clear face</button>
+      </div>
+      <div class="looks" id="looks"><span class="muted">Saved looks show here. Save 2 to 4 and hit Compare live.</span></div>
+    </div>
+    <div class="side">
+      <div class="flat" id="flatWrap"><canvas id="flat" width="600" height="600"></canvas></div>
+      <h3>Brush</h3>
+      <div class="seg" id="mode">
+        <button data-m="ink" class="on">Tattoo ink</button>
+        <button data-m="paint">Face paint</button>
+        <button data-m="erase">Eraser</button>
+      </div>
+      <h3>Colour</h3>
+      <div class="swatches" id="swatches"></div>
+      <h3>Size</h3>
+      <div class="row"><input type="range" id="size" min="3" max="70" value="14"><span id="sizeV">14</span></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const $ = s => document.querySelector(s);
+const OBJ_URL = 'https://cdn.jsdelivr.net/gh/google-ai-edge/mediapipe@v0.10.14/mediapipe/modules/face_geometry/data/canonical_face_model.obj';
+const TEX = 1024, NV = 468;
+const EYE_A = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
+const EYE_B = [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466];
+const LIPS_OUT = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
+const LIPS_IN = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191];
+const BROW_A = [70, 63, 105, 66, 107], BROW_B = [336, 296, 334, 293, 300];
+
+// ---------- canonical face mesh ----------
+let canon, uvT, tris;
+async function loadMesh() {
+  const txt = await (await fetch(OBJ_URL)).text();
+  const v = [], vt = [], f = [], map = new Int32Array(NV).fill(-1);
+  for (const line of txt.split('\n')) {
+    const p = line.trim().split(/\s+/);
+    if (p[0] === 'v') v.push(+p[1], +p[2], +p[3]);
+    else if (p[0] === 'vt') vt.push(+p[1], +p[2]);
+    else if (p[0] === 'f') for (const c of p.slice(1, 4)) { const [a, b] = c.split('/').map(n => +n - 1); f.push(a); map[a] = b; }
+  }
+  canon = new Float32Array(v); tris = new Uint16Array(f);
+  const raw = new Float32Array(NV * 2);
+  for (let i = 0; i < NV; i++) { raw[2 * i] = vt[2 * map[i]]; raw[2 * i + 1] = vt[2 * map[i] + 1]; }
+  // Orient the flat face like the mirrored camera view: forehead up, landmark 33 on the right.
+  const flipU = !(raw[66] > raw[526]);
+  const flipV = raw[21] < raw[305];
+  uvT = new Float32Array(NV * 2);
+  for (let i = 0; i < NV; i++) { uvT[2 * i] = flipU ? 1 - raw[2 * i] : raw[2 * i]; uvT[2 * i + 1] = flipV ? 1 - raw[2 * i + 1] : raw[2 * i + 1]; }
+}
+const cpt = i => [uvT[2 * i] * TEX, (1 - uvT[2 * i + 1]) * TEX];
+const centroid = ids => { let x = 0, y = 0; ids.forEach(i => { const p = cpt(i); x += p[0]; y += p[1]; }); return [x / ids.length, y / ids.length]; };
+const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+// ---------- paint layers ----------
+const mkCanvas = (w = TEX, h = TEX) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const ink = mkCanvas(), paint = mkCanvas();
+const inkX = ink.getContext('2d'), paintX = paint.getContext('2d');
+const template = mkCanvas();
+function facePath(x) { x.beginPath(); for (let t = 0; t < tris.length; t += 3) { const a = cpt(tris[t]), b = cpt(tris[t + 1]), c = cpt(tris[t + 2]); x.moveTo(...a); x.lineTo(...b); x.lineTo(...c); x.closePath(); } }
+function polyPath(x, ids, grow = 1) { const c = centroid(ids); x.beginPath(); ids.forEach((i, k) => { const p = cpt(i); const q = [c[0] + (p[0] - c[0]) * grow, c[1] + (p[1] - c[1]) * grow]; k ? x.lineTo(...q) : x.moveTo(...q); }); x.closePath(); }
+function drawTemplate() {
+  const x = template.getContext('2d');
+  x.fillStyle = '#f3f1ee'; x.fillRect(0, 0, TEX, TEX);
+  facePath(x); x.fillStyle = '#ecd3c0'; x.fill();
+  x.strokeStyle = 'rgba(120,80,60,.08)'; x.lineWidth = 1; x.stroke();
+  for (const e of [EYE_A, EYE_B]) { polyPath(x, e); x.fillStyle = '#fff'; x.fill(); x.strokeStyle = '#6b5446'; x.lineWidth = 2.5; x.stroke(); const c = centroid(e); x.fillStyle = '#4a3a30'; x.beginPath(); x.arc(c[0], c[1], d2(cpt(e[0]), cpt(e[8])) * 0.17, 0, 7); x.fill(); }
+  polyPath(x, LIPS_OUT); x.fillStyle = '#d99a92'; x.fill();
+  polyPath(x, LIPS_IN); x.fillStyle = '#9c5a55'; x.fill();
+  x.strokeStyle = '#8a6b55'; x.lineWidth = 9; x.lineCap = 'round';
+  for (const b of [BROW_A, BROW_B]) { x.beginPath(); b.forEach((i, k) => k ? x.lineTo(...cpt(i)) : x.moveTo(...cpt(i))); x.stroke(); }
+}
+
+// ---------- designs (drawn in flat-face space) ----------
+const eyeC = s => centroid(s ? EYE_B : EYE_A);
+const U = () => d2(eyeC(0), eyeC(1));
+const outward = s => Math.sign(cpt(s ? 263 : 33)[0] - eyeC(s)[0]) || 1;
+function taperStroke(x, pts, w) {
+  const N = 40, P = t => { const u = 1 - t; return pts.length === 3
+    ? [u * u * pts[0][0] + 2 * u * t * pts[1][0] + t * t * pts[2][0], u * u * pts[0][1] + 2 * u * t * pts[1][1] + t * t * pts[2][1]]
+    : [u ** 3 * pts[0][0] + 3 * u * u * t * pts[1][0] + 3 * u * t * t * pts[2][0] + t ** 3 * pts[3][0], u ** 3 * pts[0][1] + 3 * u * u * t * pts[1][1] + 3 * u * t * t * pts[2][1] + t ** 3 * pts[3][1]]; };
+  x.lineCap = 'round';
+  for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N; x.lineWidth = Math.max(0.5, w * (1 - t0) ** 0.8); x.beginPath(); x.moveTo(...P(t0)); x.lineTo(...P(t1)); x.stroke(); }
+}
+function star(x, cx, cy, r) { x.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * 0.45 : r; k ? x.lineTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a)) : x.moveTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a)); } x.closePath(); x.fill(); }
+function fillFace(x, color) { facePath(x); x.fillStyle = color; x.fill(); x.strokeStyle = color; x.lineWidth = 2; x.stroke(); }
+function cut(x, ids, grow) { x.save(); x.globalCompositeOperation = 'destination-out'; polyPath(x, ids, grow); x.fill(); x.restore(); }
+const cutEyes = x => { cut(x, EYE_A, 1.12); cut(x, EYE_B, 1.12); };
+
+const DESIGNS = [
+  { id: 'tear', name: 'Teardrop', kind: 'ink', anchor: () => { const c = eyeC(0); return [c[0] + outward(0) * U() * 0.1, c[1] + U() * 0.33]; },
+    draw(x, [cx, cy]) { const r = U() * 0.035; x.strokeStyle = '#141414'; x.lineWidth = r * 0.42; x.lineJoin = 'round';
+      x.beginPath(); x.moveTo(cx, cy - r * 2.7); x.quadraticCurveTo(cx + r * 1.15, cy - r * 0.7, cx + r, cy); x.arc(cx, cy, r, 0, Math.PI); x.quadraticCurveTo(cx - r * 1.15, cy - r * 0.7, cx, cy - r * 2.7); x.stroke(); } },
+  { id: 'stars', name: 'Star trio', kind: 'ink', anchor: () => { const p = cpt(263); return [p[0] + outward(1) * U() * 0.1, p[1] - U() * 0.04]; },
+    draw(x, [cx, cy]) { const u = U(), o = outward(1); x.fillStyle = '#18203a'; star(x, cx, cy, u * 0.05); star(x, cx + o * u * 0.06, cy + u * 0.09, u * 0.034); star(x, cx - o * u * 0.01, cy + u * 0.16, u * 0.024); } },
+  { id: 'tribal', name: 'Tribal cheek', kind: 'ink', anchor: () => { const c = eyeC(0); return [c[0] + outward(0) * U() * 0.12, c[1] + U() * 0.5]; },
+    draw(x, [cx, cy]) { const u = U(), o = outward(0); x.strokeStyle = '#111';
+      taperStroke(x, [[cx - o * u * 0.12, cy + u * 0.12], [cx - o * u * 0.02, cy - u * 0.2], [cx + o * u * 0.2, cy - u * 0.16]], u * 0.05);
+      taperStroke(x, [[cx - o * u * 0.08, cy + u * 0.2], [cx + o * u * 0.06, cy - u * 0.04], [cx + o * u * 0.24, cy - u * 0.02]], u * 0.04);
+      taperStroke(x, [[cx - o * u * 0.03, cy + u * 0.27], [cx + o * u * 0.12, cy + u * 0.12], [cx + o * u * 0.25, cy + u * 0.13]], u * 0.03); } },
+  { id: 'mandala', name: 'Forehead mandala', kind: 'ink', anchor: () => { const a = cpt(151), b = cpt(9); return [a[0] * 0.65 + b[0] * 0.35, a[1] * 0.65 + b[1] * 0.35]; },
+    draw(x, [cx, cy]) { const R = U() * 0.12; x.strokeStyle = x.fillStyle = '#1d1712'; x.lineWidth = R * 0.07;
+      x.beginPath(); x.arc(cx, cy, R * 0.35, 0, 7); x.stroke(); x.beginPath(); x.arc(cx, cy, R * 0.12, 0, 7); x.fill();
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; x.save(); x.translate(cx + Math.cos(a) * R * 0.68, cy + Math.sin(a) * R * 0.68); x.rotate(a); x.beginPath(); x.ellipse(0, 0, R * 0.3, R * 0.13, 0, 0, 7); x.stroke(); x.restore(); }
+      for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8 + Math.PI / 16; x.beginPath(); x.arc(cx + Math.cos(a) * R * 1.15, cy + Math.sin(a) * R * 1.15, R * 0.05, 0, 7); x.fill(); } } },
+  { id: 'rose', name: 'Rose', kind: 'ink', anchor: () => { const c = eyeC(1); return [c[0] + outward(1) * U() * 0.2, c[1] + U() * 0.36]; },
+    draw(x, [cx, cy]) { const r = U() * 0.09; x.lineCap = 'round';
+      x.fillStyle = '#2f6b3a'; for (const s of [-1, 1]) { x.save(); x.translate(cx + s * r * 1.05, cy + r * 0.9); x.rotate(s * 0.7); x.beginPath(); x.ellipse(0, 0, r * 0.6, r * 0.25, 0, 0, 7); x.fill(); x.restore(); }
+      x.fillStyle = '#b3122e'; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
+      x.strokeStyle = '#5c0716'; x.lineWidth = r * 0.09;
+      for (let k = 0; k < 4; k++) { x.beginPath(); x.arc(cx + r * 0.05 * k, cy - r * 0.03 * k, r * (0.25 + k * 0.2), k * 1.3, k * 1.3 + 4.2); x.stroke(); } } },
+  { id: 'war', name: 'War paint', kind: 'paint', anchor: () => [TEX / 2, eyeC(0)[1] + U() * 0.3],
+    draw(x, [cx, cy]) { const u = U(), dy = cy - (eyeC(0)[1] + u * 0.3); x.strokeStyle = '#141414'; x.lineCap = 'round'; x.lineWidth = u * 0.075;
+      for (const s of [0, 1]) { const c = eyeC(s), o = outward(s); for (const k of [0, 1]) { const y = c[1] + u * (0.27 + k * 0.14) + dy; x.beginPath(); x.moveTo(c[0] - o * u * 0.16, y - u * 0.02); x.lineTo(c[0] + o * u * 0.26, y + u * 0.03); x.stroke(); } } } },
+  { id: 'gems', name: 'Festival gems', kind: 'paint', anchor: () => cpt(9),
+    draw(x, [cx, cy]) { const u = U(), base = cpt(9), dx = cx - base[0], dy = cy - base[1], cols = ['#ff3d7f', '#ffd23d', '#3dd9ff', '#9b5bff', '#3dff9e'];
+      let n = 0; const gem = (px, py, r) => { x.fillStyle = cols[n++ % cols.length]; x.beginPath(); x.arc(px + dx, py + dy, r, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.arc(px + dx - r * 0.35, py + dy - r * 0.35, r * 0.3, 0, 7); x.fill(); };
+      for (const b of [BROW_A, BROW_B]) b.forEach(i => { const p = cpt(i); gem(p[0], p[1] - u * 0.12, u * 0.028); });
+      gem(base[0], base[1] - u * 0.05, u * 0.045); } },
+  { id: 'clown', name: 'Clown', kind: 'paint', whole: true, anchor: () => [0, 0],
+    draw(x) { const u = U(); fillFace(x, '#f5f2ea');
+      x.fillStyle = '#2f62c9'; for (const s of [0, 1]) { const c = eyeC(s); x.beginPath(); x.moveTo(c[0], c[1] - u * 0.32); x.lineTo(c[0] + u * 0.1, c[1]); x.lineTo(c[0], c[1] + u * 0.3); x.lineTo(c[0] - u * 0.1, c[1]); x.closePath(); x.fill(); }
+      polyPath(x, LIPS_OUT, 1.15); x.fillStyle = '#d0162f'; x.fill();
+      const l = cpt(61), r = cpt(291), lo = cpt(17); x.strokeStyle = '#d0162f'; x.lineWidth = u * 0.07; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(l[0] - (r[0] - l[0]) * 0.25, l[1] - u * 0.1); x.quadraticCurveTo(lo[0], lo[1] + u * 0.12, r[0] + (r[0] - l[0]) * 0.25, r[1] - u * 0.1); x.stroke();
+      const n = cpt(1); x.beginPath(); x.arc(n[0], n[1], u * 0.09, 0, 7); x.fill();
+      cutEyes(x); cut(x, LIPS_IN, 1); } },
+  { id: 'skull', name: 'Skull', kind: 'paint', whole: true, anchor: () => [0, 0],
+    draw(x) { const u = U(); fillFace(x, '#ecebe6');
+      for (const s of [0, 1]) { const c = eyeC(s); const g = x.createRadialGradient(c[0], c[1] + u * 0.45, 0, c[0], c[1] + u * 0.45, u * 0.22); g.addColorStop(0, 'rgba(60,60,60,.35)'); g.addColorStop(1, 'rgba(60,60,60,0)'); x.fillStyle = g; x.fillRect(c[0] - u * 0.3, c[1] + u * 0.2, u * 0.6, u * 0.5);
+        x.fillStyle = '#121212'; x.beginPath(); x.ellipse(c[0], c[1] + u * 0.03, u * 0.33, u * 0.27, 0, 0, 7); x.fill(); }
+      const n = cpt(1); x.fillStyle = '#121212'; x.beginPath(); x.moveTo(n[0], n[1] - u * 0.05); x.lineTo(n[0] + u * 0.09, n[1] + u * 0.07); x.lineTo(n[0], n[1] + u * 0.1); x.lineTo(n[0] - u * 0.09, n[1] + u * 0.07); x.closePath(); x.fill();
+      polyPath(x, LIPS_OUT, 1.05); x.fillStyle = '#ecebe6'; x.fill();
+      const l = cpt(61), r = cpt(291), mid = [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2], w = r[0] - l[0];
+      x.strokeStyle = '#121212'; x.lineCap = 'round'; x.lineWidth = u * 0.018;
+      x.beginPath(); x.moveTo(l[0] - w * 0.35, l[1]); x.lineTo(r[0] + w * 0.35, r[1]); x.stroke();
+      for (let k = -4; k <= 4; k++) { const px = mid[0] + k * w * 0.16; x.beginPath(); x.moveTo(px, mid[1] - u * 0.07); x.lineTo(px, mid[1] + u * 0.07); x.stroke(); }
+      cutEyes(x); } },
+];
+
+// ---------- undo / layers ----------
+const undo = [];
+function pushUndo() { undo.push([inkX.getImageData(0, 0, TEX, TEX), paintX.getImageData(0, 0, TEX, TEX)]); if (undo.length > 25) undo.shift(); }
+function popUndo() { const u = undo.pop(); if (!u) return; inkX.putImageData(u[0], 0, 0); paintX.putImageData(u[1], 0, 0); dirty(); }
+let inkTex, paintTex;
+function dirty() { inkTex.needsUpdate = true; paintTex.needsUpdate = true; flatDirty = true; }
+function stamp(d, at) {
+  pushUndo();
+  const x = d.kind === 'ink' ? inkX : paintX;
+  x.save(); d.draw(x, at && !d.whole ? at : d.anchor()); x.restore();
+  dirty();
+}
+
+// ---------- flat face view ----------
+const flat = $('#flat'), flatX = flat.getContext('2d');
+let flatDirty = true;
+function composite(x, size, inkC, paintC) {
+  x.clearRect(0, 0, size, size);
+  x.drawImage(template, 0, 0, size, size);
+  x.save(); x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.9; x.drawImage(inkC, 0, 0, size, size); x.restore();
+  x.drawImage(paintC, 0, 0, size, size);
+}
+
+// ---------- brush ----------
+const COLORS = ['#141414', '#1f2a6b', '#b3122e', '#2f6b3a', '#f5f2ea', '#ff3d7f', '#ffd23d', '#3dd9ff'];
+const brush = { mode: 'ink', color: COLORS[0], size: 14 };
+const sw = $('#swatches');
+COLORS.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.onclick = () => { brush.color = c; syncSwatches(); }; b.dataset.c = c; sw.appendChild(b); });
+const pick = document.createElement('input'); pick.type = 'color'; pick.oninput = () => { brush.color = pick.value; syncSwatches(); }; sw.appendChild(pick);
+function syncSwatches() { sw.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.c === brush.color)); }
+syncSwatches();
+$('#mode').querySelectorAll('button').forEach(b => b.onclick = () => { brush.mode = b.dataset.m; $('#mode').querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b)); });
+$('#size').oninput = e => { brush.size = +e.target.value; $('#sizeV').textContent = brush.size; };
+function strokeSeg(a, b) {
+  const targets = brush.mode === 'erase' ? [inkX, paintX] : [brush.mode === 'ink' ? inkX : paintX];
+  for (const x of targets) {
+    x.save();
+    if (brush.mode === 'erase') x.globalCompositeOperation = 'destination-out';
+    x.strokeStyle = x.fillStyle = brush.color; x.lineWidth = brush.size; x.lineCap = 'round';
+    if (brush.mode === 'ink') { x.shadowColor = brush.color; x.shadowBlur = 1.5; }
+    x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke();
+    x.restore();
+  }
+  dirty();
+}
+function attachPainter(el, toTex) {
+  let last = null;
+  el.addEventListener('pointerdown', e => { const p = toTex(e); if (!p) return; el.setPointerCapture(e.pointerId); pushUndo(); last = p; strokeSeg(p, p); });
+  el.addEventListener('pointermove', e => { if (!last || !(e.buttons & 1)) return; const p = toTex(e); if (!p) { last = null; return; } if (d2(p, last) < TEX * 0.08) strokeSeg(last, p); else strokeSeg(p, p); last = p; });
+  const end = () => { last = null; }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+const flatToTex = e => { const r = flat.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * TEX, (e.clientY - r.top) / r.height * TEX]; };
+attachPainter(flat, flatToTex);
+
+// ---------- three.js ----------
+const glc = $('#gl'), stage = $('#stage');
+const renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+let SW = 1280, SH = 720;
+const cam = new THREE.OrthographicCamera(-640, 640, 360, -360, 1, 5000); cam.position.z = 2000;
+const scene = new THREE.Scene();
+const uniforms = { uVideo: { value: null }, uInk: { value: null }, uPaint: { value: null }, uSize: { value: new THREE.Vector2(SW, SH) }, uMirror: { value: 1 }, uLinear: { value: 0 } };
+const vs = `varying vec2 vUv; varying vec2 vScreen; uniform vec2 uSize;
+  void main(){ vUv = uv; vScreen = (modelMatrix * vec4(position, 1.0)).xy / uSize + 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const skinFn = `uniform sampler2D uVideo; uniform float uMirror; uniform float uLinear; varying vec2 vScreen;
+  vec3 skin(){ vec2 s = vec2(uMirror > 0.5 ? 1.0 - vScreen.x : vScreen.x, vScreen.y); vec3 c = texture2D(uVideo, s).rgb; return uLinear > 0.5 ? pow(c, vec3(1.0 / 2.2)) : c; }`;
+const bgMat = new THREE.ShaderMaterial({ uniforms, vertexShader: vs, fragmentShader: `${skinFn} void main(){ gl_FragColor = vec4(skin(), 1.0); }`, depthWrite: false });
+const bgQuad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), bgMat); bgQuad.position.z = -1500; bgQuad.renderOrder = -1; bgQuad.frustumCulled = false; scene.add(bgQuad);
+const faceMat = new THREE.ShaderMaterial({ uniforms, vertexShader: vs, side: THREE.DoubleSide, fragmentShader: `${skinFn}
+  uniform sampler2D uInk; uniform sampler2D uPaint; varying vec2 vUv;
+  void main(){
+    vec3 s = skin();
+    vec4 ik = texture2D(uInk, vUv); vec4 pt = texture2D(uPaint, vUv);
+    vec3 c = s * mix(vec3(1.0), ik.rgb, ik.a * 0.88);
+    float l = dot(s, vec3(0.299, 0.587, 0.114));
+    vec3 shaded = pt.rgb * clamp(0.3 + l * 1.15, 0.0, 1.2);
+    gl_FragColor = vec4(mix(c, shaded, pt.a), 1.0);
+  }` });
+let faceGeo, faceMesh, proj;
+function buildFace() {
+  proj = new Float32Array(NV * 3);
+  faceGeo = new THREE.BufferGeometry();
+  faceGeo.setAttribute('position', new THREE.BufferAttribute(proj, 3));
+  faceGeo.setAttribute('uv', new THREE.BufferAttribute(uvT, 2));
+  faceGeo.setIndex(new THREE.BufferAttribute(tris, 1));
+  faceMesh = new THREE.Mesh(faceGeo, faceMat); faceMesh.frustumCulled = false; faceMesh.visible = false; scene.add(faceMesh);
+}
+const mkTex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; return t; };
+
+function setSource(w, h) {
+  SW = w; SH = h; uniforms.uSize.value.set(w, h);
+  bgQuad.scale.set(w, h, 1);
+  stage.style.aspectRatio = `${w}/${h}`;
+  resize();
+}
+function resize() { const r = stage.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); }
+new ResizeObserver(resize).observe(stage);
+
+// ---------- landmarks -> projected mesh ----------
+let smooth = null, hasFace = false;
+function updateFace(lm, mirror) {
+  if (!lm) { hasFace = false; faceMesh.visible = false; return; }
+  if (!smooth) smooth = new Float32Array(NV * 3);
+  const first = !hasFace;
+  for (let i = 0; i < NV; i++) {
+    const p = lm[i];
+    const X = ((mirror ? 1 - p.x : p.x) - 0.5) * SW, Y = (0.5 - p.y) * SH, Z = -p.z * SW;
+    const q = 3 * i;
+    if (first) { smooth[q] = X; smooth[q + 1] = Y; smooth[q + 2] = Z; }
+    else { smooth[q] += (X - smooth[q]) * 0.7; smooth[q + 1] += (Y - smooth[q + 1]) * 0.7; smooth[q + 2] += (Z - smooth[q + 2]) * 0.7; }
+  }
+  proj.set(smooth); faceGeo.attributes.position.needsUpdate = true;
+  hasFace = true; faceMesh.visible = true;
+}
+function pickTex(sx, sy) {
+  if (!hasFace) return null;
+  let best = null, bz = -Infinity;
+  for (let t = 0; t < tris.length; t += 3) {
+    const a = tris[t], b = tris[t + 1], c = tris[t + 2];
+    const ax = proj[3 * a], ay = proj[3 * a + 1], bx = proj[3 * b], by = proj[3 * b + 1], cx = proj[3 * c], cy = proj[3 * c + 1];
+    const den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    if (Math.abs(den) < 1e-6) continue;
+    const w0 = ((by - cy) * (sx - cx) + (cx - bx) * (sy - cy)) / den, w1 = ((cy - ay) * (sx - cx) + (ax - cx) * (sy - cy)) / den, w2 = 1 - w0 - w1;
+    if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+    const z = w0 * proj[3 * a + 2] + w1 * proj[3 * b + 2] + w2 * proj[3 * c + 2];
+    if (z > bz) { bz = z; const pa = cpt(a), pb = cpt(b), pc = cpt(c); best = [w0 * pa[0] + w1 * pb[0] + w2 * pc[0], w0 * pa[1] + w1 * pb[1] + w2 * pc[1]]; }
+  }
+  return best;
+}
+const stageToTex = e => { if (comparing) return null; const r = glc.getBoundingClientRect(); return pickTex((e.clientX - r.left) / r.width * SW - SW / 2, SH / 2 - (e.clientY - r.top) / r.height * SH); };
+attachPainter(glc, stageToTex);
+
+// ---------- demo head ----------
+const demo = { scene: new THREE.Scene(), rt: null, group: new THREE.Group(), lm: null, t: 0, sign: 1 };
+function buildDemo() {
+  demo.rt = new THREE.WebGLRenderTarget(SW, SH, { samples: 4 });
+  demo.cam = new THREE.OrthographicCamera(-SW / 2, SW / 2, SH / 2, -SH / 2, 1, 5000); demo.cam.position.z = 2000;
+  const s = demo.scene;
+  s.background = new THREE.Color(0xd8d2c9);
+  s.add(new THREE.HemisphereLight(0xffffff, 0x9a8a7a, 1.6));
+  const key = new THREE.DirectionalLight(0xfff2e6, 2.2); key.position.set(-0.6, 0.5, 1); s.add(key);
+  demo.sign = canon[3 * 33] > 0 ? 1 : -1;
+  const pos = new Float32Array(NV * 3), col = new Float32Array(NV * 3);
+  const skin = new THREE.Color(0xd6a487), lip = new THREE.Color(0xb86a66), brow = new THREE.Color(0x5a4030);
+  for (let i = 0; i < NV; i++) { pos[3 * i] = canon[3 * i] * demo.sign; pos[3 * i + 1] = canon[3 * i + 1]; pos[3 * i + 2] = canon[3 * i + 2]; skin.toArray(col, 3 * i); }
+  LIPS_OUT.concat(LIPS_IN).forEach(i => lip.toArray(col, 3 * i));
+  BROW_A.concat(BROW_B).forEach(i => brow.toArray(col, 3 * i));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(tris, 1)); g.computeVertexNormals();
+  demo.group.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: THREE.DoubleSide })));
+  const head = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.MeshStandardMaterial({ color: 0xc99779, roughness: 0.7 }));
+  head.scale.set(7.6, 9.8, 8.5); head.position.set(0, 1.2, -4.2); demo.group.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32, 0, Math.PI * 2, 0, Math.PI * 0.42), new THREE.MeshStandardMaterial({ color: 0x2b211c, roughness: 0.9 }));
+  hair.scale.set(8.1, 10.4, 9.1); hair.position.set(0, 1.6, -4.4); hair.rotation.x = -0.35; demo.group.add(hair);
+  for (const e of [EYE_A, EYE_B]) {
+    let cx = 0, cy = 0, cz = 0; e.forEach(i => { cx += canon[3 * i] * demo.sign; cy += canon[3 * i + 1]; cz += canon[3 * i + 2]; });
+    const n = e.length, ball = new THREE.Mesh(new THREE.SphereGeometry(1.25, 24, 16), new THREE.MeshStandardMaterial({ color: 0xf4f1ec, roughness: 0.3 }));
+    ball.position.set(cx / n, cy / n, cz / n - 1.0); demo.group.add(ball);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 12), new THREE.MeshStandardMaterial({ color: 0x3a2a20, roughness: 0.3 }));
+    iris.position.set(cx / n, cy / n, cz / n - 0.05); demo.group.add(iris);
+  }
+  s.add(demo.group);
+  demo.lm = Array.from({ length: NV }, () => ({ x: 0, y: 0, z: 0 }));
+}
+const tmpV = new THREE.Vector3();
+function stepDemo(dt) {
+  demo.t += dt;
+  const t = demo.t, g = demo.group, sc = SH / 32;
+  g.rotation.set(0.12 * Math.sin(t * 0.9), 0.55 * Math.sin(t * 0.6), 0.07 * Math.sin(t * 0.5));
+  g.position.set(30 * Math.sin(t * 0.4), 10, 0); g.scale.setScalar(sc);
+  g.updateMatrixWorld(true);
+  for (let i = 0; i < NV; i++) {
+    tmpV.set(canon[3 * i] * demo.sign, canon[3 * i + 1], canon[3 * i + 2]).applyMatrix4(g.matrixWorld);
+    const L = demo.lm[i]; L.x = tmpV.x / SW + 0.5; L.y = 0.5 - tmpV.y / SH; L.z = -tmpV.z / SW;
+  }
+  renderer.setRenderTarget(demo.rt); renderer.render(demo.scene, demo.cam); renderer.setRenderTarget(null);
+}
+
+// ---------- sources ----------
+const video = document.createElement('video'); video.playsInline = true; video.muted = true;
+let mode = null, landmarker = null, lastVT = -1, lastRes = null, videoTex = null;
+async function init() {
+  $('#status').textContent = 'Loading face model…';
+  await loadMesh();
+  drawTemplate(); buildFace();
+  inkTex = mkTex(ink); paintTex = mkTex(paint);
+  uniforms.uInk.value = inkTex; uniforms.uPaint.value = paintTex;
+  buildCards();
+  $('#status').textContent = '';
+  if (new URLSearchParams(location.search).has('demo')) startDemo();
+}
+function startDemo() {
+  setSource(1280, 720); buildDemo();
+  uniforms.uVideo.value = demo.rt.texture; uniforms.uMirror.value = 0; uniforms.uLinear.value = 1;
+  mode = 'demo'; smooth = null; hasFace = false; $('#start').style.display = 'none';
+}
+$('#btnDemo').onclick = () => tris && startDemo();
+$('#btnCam').onclick = async () => {
+  if (!tris) return;
+  $('#status').textContent = 'Starting camera…';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
+    video.srcObject = stream; await video.play();
+    setSource(video.videoWidth, video.videoHeight);
+    videoTex = new THREE.VideoTexture(video); videoTex.colorSpace = THREE.NoColorSpace;
+    uniforms.uVideo.value = videoTex; uniforms.uMirror.value = 1; uniforms.uLinear.value = 0;
+    $('#start').style.display = 'none';
+    $('#status').textContent = 'Loading face tracking…';
+    const { FaceLandmarker, FilesetResolver } = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const fs = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    landmarker = await FaceLandmarker.createFromOptions(fs, {
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: 'GPU' },
+      runningMode: 'VIDEO', numFaces: 1 });
+    mode = 'camera'; smooth = null; hasFace = false;
+    $('#status').textContent = '';
+  } catch (e) { $('#status').textContent = 'Camera unavailable: ' + e.message; }
+};
+
+// ---------- design cards + drag and drop ----------
+function buildCards() {
+  const box = $('#designs');
+  const crop = 0.16 * TEX, cs = TEX - 2 * crop;
+  for (const d of DESIGNS) {
+    const card = document.createElement('div'); card.className = 'card'; card.draggable = true;
+    const c = mkCanvas(220, 220), x = c.getContext('2d');
+    const li = mkCanvas(), lp = mkCanvas(); d.draw((d.kind === 'ink' ? li : lp).getContext('2d'), d.anchor());
+    const full = mkCanvas(); composite(full.getContext('2d'), TEX, li, lp);
+    x.drawImage(full, crop, crop * 0.6, cs, cs, 0, 0, 220, 220);
+    card.appendChild(c);
+    const n = document.createElement('span'); n.textContent = d.name; card.appendChild(n);
+    const k = document.createElement('i'); k.textContent = d.kind === 'ink' ? 'tattoo' : 'paint'; if (d.kind === 'paint') k.className = 'paint'; card.appendChild(k);
+    card.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', d.id); e.dataTransfer.effectAllowed = 'copy'; });
+    card.addEventListener('click', () => stamp(d));
+    box.appendChild(card);
+  }
+}
+const byId = id => DESIGNS.find(d => d.id === id);
+function dropZone(el, cls, toTex) {
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add(cls); });
+  el.addEventListener('dragleave', () => el.classList.remove(cls));
+  el.addEventListener('drop', e => {
+    e.preventDefault(); el.classList.remove(cls);
+    const d = byId(e.dataTransfer.getData('text/plain')); if (!d) return;
+    const p = toTex(e);
+    if (el === stage && !p && !d.whole) { $('#status').textContent = 'Drop it on your face'; setTimeout(() => $('#status').textContent = '', 1500); return; }
+    stamp(d, p);
+  });
+}
+dropZone(stage, 'drop', stageToTex);
+dropZone($('#flatWrap'), 'drop', flatToTex);
+
+$('#btnUndo').onclick = popUndo;
+$('#btnClear').onclick = () => { pushUndo(); inkX.clearRect(0, 0, TEX, TEX); paintX.clearRect(0, 0, TEX, TEX); dirty(); };
+
+// ---------- saved looks + live compare ----------
+const looks = [];
+let comparing = false;
+function renderLooks() {
+  const box = $('#looks'); box.innerHTML = '';
+  if (!looks.length) box.innerHTML = '<span class="muted">Saved looks show here. Save 2 to 4 and hit Compare live.</span>';
+  looks.forEach((L, i) => {
+    const el = document.createElement('div'); el.className = 'look'; el.title = 'Load into editor';
+    el.innerHTML = `<img src="${L.thumb}"><b>${L.name}</b>`;
+    const x = document.createElement('button'); x.textContent = '×';
+    x.onclick = ev => { ev.stopPropagation(); L.inkTex.dispose(); L.paintTex.dispose(); looks.splice(i, 1); renderLooks(); };
+    el.appendChild(x);
+    el.onclick = () => { pushUndo(); inkX.clearRect(0, 0, TEX, TEX); paintX.clearRect(0, 0, TEX, TEX); inkX.drawImage(L.ink, 0, 0); paintX.drawImage(L.paint, 0, 0); dirty(); };
+    box.appendChild(el);
+  });
+  $('#btnCompare').disabled = looks.length < 2;
+  if (looks.length < 2 && comparing) toggleCompare();
+}
+let lookN = 0;
+$('#btnSave').onclick = () => {
+  const ci = mkCanvas(), cp = mkCanvas(); ci.getContext('2d').drawImage(ink, 0, 0); cp.getContext('2d').drawImage(paint, 0, 0);
+  const th = mkCanvas(128, 128); composite(th.getContext('2d'), 128, ci, cp);
+  if (looks.length >= 4) { const old = looks.shift(); old.inkTex.dispose(); old.paintTex.dispose(); }
+  looks.push({ name: 'Look ' + String.fromCharCode(65 + (lookN++ % 26)), ink: ci, paint: cp, inkTex: mkTex(ci), paintTex: mkTex(cp), thumb: th.toDataURL() });
+  renderLooks();
+};
+function toggleCompare() {
+  comparing = !comparing;
+  $('#btnCompare').classList.toggle('on', comparing);
+  $('#btnCompare').textContent = comparing ? 'Back to editing' : 'Compare live';
+  $('#labels').innerHTML = '';
+}
+$('#btnCompare').onclick = toggleCompare;
+
+function faceBox() {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (let i = 0; i < NV; i++) { const x = proj[3 * i], y = proj[3 * i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 + (y1 - y0) * 0.05, h: Math.max(y1 - y0, (x1 - x0) * 1.1) };
+}
+function renderCompare() {
+  const r = glc.getBoundingClientRect(), n = looks.length, cols = n <= 2 ? n : 2, rows = n <= 2 ? 1 : 2;
+  const cw = r.width / cols, ch = r.height / rows;
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, r.width, r.height);
+  renderer.setClearColor(0xf7f6f4); renderer.clear();
+  renderer.setScissorTest(true);
+  const fb = hasFace ? faceBox() : { cx: 0, cy: 0, h: SH * 0.6 };
+  const labels = $('#labels'); if (labels.childElementCount !== n) labels.innerHTML = looks.map(() => '<div></div>').join('');
+  looks.forEach((L, i) => {
+    const c = i % cols, rr = Math.floor(i / cols);
+    const vx = c * cw, vy = (rows - 1 - rr) * ch;
+    renderer.setViewport(vx + 2, vy + 2, cw - 4, ch - 4); renderer.setScissor(vx + 2, vy + 2, cw - 4, ch - 4);
+    const halfH = fb.h * 0.68, halfW = halfH * (cw - 4) / (ch - 4);
+    cam.left = fb.cx - halfW; cam.right = fb.cx + halfW; cam.top = fb.cy + halfH; cam.bottom = fb.cy - halfH; cam.updateProjectionMatrix();
+    uniforms.uInk.value = L.inkTex; uniforms.uPaint.value = L.paintTex;
+    renderer.render(scene, cam);
+    const lab = labels.children[i]; lab.textContent = L.name; lab.style.left = (c * cw + 10) + 'px'; lab.style.top = (rr * ch + 10) + 'px';
+  });
+  renderer.setScissorTest(false);
+  uniforms.uInk.value = inkTex; uniforms.uPaint.value = paintTex;
+}
+
+// ---------- loop ----------
+let lastT = performance.now();
+function tick(now) {
+  requestAnimationFrame(tick);
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  if (flatDirty && tris) { composite(flatX, flat.width, ink, paint); flatDirty = false; }
+  if (!mode) return;
+  if (mode === 'demo') { stepDemo(dt); updateFace(demo.lm, false); }
+  else if (video.readyState >= 2 && landmarker) {
+    if (video.currentTime !== lastVT) { lastVT = video.currentTime; lastRes = landmarker.detectForVideo(video, now); }
+    updateFace(lastRes?.faceLandmarks?.[0] || null, true);
+    if (!comparing) $('#status').textContent = hasFace ? '' : 'Looking for your face…';
+  }
+  if (comparing) renderCompare();
+  else {
+    renderer.setViewport(0, 0, glc.clientWidth, glc.clientHeight);
+    cam.left = -SW / 2; cam.right = SW / 2; cam.top = SH / 2; cam.bottom = -SH / 2; cam.updateProjectionMatrix();
+    renderer.render(scene, cam);
+  }
+}
+requestAnimationFrame(tick);
+init();
+</script>
+</body>
+</html>
