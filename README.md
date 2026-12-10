@@ -22,7 +22,7 @@ The bookmark wraps the page's camera, sends each frame to this app running in a 
 
 ## Designs
 
-Tattoos: teardrop, star trio, tribal cheek, forehead mandala, rose, lightning, heart, constellation, watercolour butterfly, script, dotwork moon, freckles. Face paint: war paint, festival gems, clown, skull.
+Tattoos: teardrop, star trio, tribal cheek, forehead mandala, rose, lightning, heart, constellation, watercolour butterfly, script, dotwork moon, freckles. Face paint: war paint, festival gems, clown, skull, bat mask, spider mask, iron mask, star captain, Joker.
 
 ## Run locally
 

@@ -189,7 +189,16 @@ function taperStroke(x, pts, w) {
 function star(x, cx, cy, r) { x.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * 0.45 : r; k ? x.lineTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a)) : x.moveTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a)); } x.closePath(); x.fill(); }
 function fillFace(x, color) { facePath(x); x.fillStyle = color; x.fill(); x.strokeStyle = color; x.lineWidth = 2; x.stroke(); }
 function cut(x, ids, grow) { x.save(); x.globalCompositeOperation = 'destination-out'; polyPath(x, ids, grow); x.fill(); x.restore(); }
-const cutEyes = x => { cut(x, EYE_A, 1.12); cut(x, EYE_B, 1.12); };
+const cutEyes = (x, g = 1.12) => { cut(x, EYE_A, g); cut(x, EYE_B, g); };
+function cowl(x, color, sheen) {
+  const u = U(), l = cpt(61), r = cpt(291), nl = cpt(129), nr = cpt(358), tip = cpt(2);
+  x.save(); facePath(x); x.clip();
+  const side = [[0, l[1] - u * 0.05], [TEX, r[1] - u * 0.05]].sort((a, b) => a[0] - b[0]), wing = [nl, nr].sort((a, b) => a[0] - b[0]);
+  x.beginPath(); x.moveTo(0, 0); x.lineTo(TEX, 0); x.lineTo(...side[1]); x.lineTo(wing[1][0] + u * 0.05, wing[1][1] + u * 0.02); x.lineTo(tip[0], tip[1] - u * 0.01); x.lineTo(wing[0][0] - u * 0.05, wing[0][1] + u * 0.02); x.lineTo(...side[0]); x.closePath();
+  x.fillStyle = color; x.fill();
+  const g = x.createLinearGradient(0, 0, 0, tip[1]); g.addColorStop(0, sheen); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fill();
+  x.restore();
+}
 
 const DESIGNS = [
   { id: 'tear', name: 'Teardrop', kind: 'ink', anchor: () => { const c = eyeC(0); return [c[0] + outward(0) * U() * 0.1, c[1] + U() * 0.33]; },
@@ -291,6 +300,54 @@ const DESIGNS = [
       x.beginPath(); x.moveTo(l[0] - w * 0.35, l[1]); x.lineTo(r[0] + w * 0.35, r[1]); x.stroke();
       for (let k = -4; k <= 4; k++) { const px = mid[0] + k * w * 0.16; x.beginPath(); x.moveTo(px, mid[1] - u * 0.07); x.lineTo(px, mid[1] + u * 0.07); x.stroke(); }
       cutEyes(x); } },
+  { id: 'bat', name: 'Bat mask', kind: 'paint', whole: true, anchor: () => [0, 0],
+    draw(x) { cowl(x, '#17181c', 'rgba(255,255,255,.07)'); cutEyes(x, 1.55); } },
+  { id: 'spider', name: 'Spider mask', kind: 'paint', whole: true, anchor: () => [0, 0],
+    draw(x) { const u = U(); fillFace(x, '#c4142b');
+      x.save(); facePath(x); x.clip();
+      const c = cpt(168), N = 14, P = (k, r) => { const a = k / N * Math.PI * 2 - Math.PI / 2; return [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r * 1.1]; };
+      x.strokeStyle = '#1a0a0d'; x.lineWidth = Math.max(1.5, u * 0.012); x.lineCap = 'round';
+      for (let k = 0; k < N; k++) { x.beginPath(); x.moveTo(...c); x.lineTo(...P(k, TEX)); x.stroke(); }
+      for (const r of [0.22, 0.45, 0.72, 1.02, 1.36, 1.75].map(f => f * u)) for (let k = 0; k < N; k++) {
+        const a = P(k, r), b = P(k + 1, r), m = P(k + 0.5, r * 0.86); x.beginPath(); x.moveTo(...a); x.quadraticCurveTo(...m, ...b); x.stroke(); }
+      x.restore();
+      for (const s of [0, 1]) { const e = s ? EYE_B : EYE_A, ec = centroid(e), o = outward(s);
+        x.beginPath(); e.forEach((i, k) => { const p = cpt(i), q = [ec[0] + (p[0] - ec[0]) * 1.9 + o * u * 0.05, ec[1] + (p[1] - ec[1]) * 2.8 - u * 0.04 - (p[0] - ec[0]) * o * 0.25]; k ? x.lineTo(...q) : x.moveTo(...q); }); x.closePath();
+        x.fillStyle = '#f4f4f2'; x.fill(); x.strokeStyle = '#111'; x.lineWidth = u * 0.045; x.lineJoin = 'round'; x.stroke(); }
+      cutEyes(x); cut(x, LIPS_IN, 1); } },
+  { id: 'iron', name: 'Iron mask', kind: 'paint', whole: true, anchor: () => [0, 0],
+    draw(x) { const u = U(); fillFace(x, '#9e1520');
+      const m = [(eyeC(0)[0] + eyeC(1)[0]) / 2, 0], ey = (eyeC(0)[1] + eyeC(1)[1]) / 2, ny = cpt(2)[1], chin = cpt(152);
+      const plate = [[-0.34, ey - u * 0.6], [0.34, ey - u * 0.6], [0.5, ey - u * 0.32], [0.82, ey - u * 0.08], [0.78, ny], [0.5, chin[1] - u * 0.18], [0.24, chin[1] + u * 0.05], [-0.24, chin[1] + u * 0.05], [-0.5, chin[1] - u * 0.18], [-0.78, ny], [-0.82, ey - u * 0.08], [-0.5, ey - u * 0.32]].map(([a, y]) => [m[0] + a * u, y]);
+      x.save(); facePath(x); x.clip();
+      const g = x.createLinearGradient(0, ey - u * 0.6, 0, chin[1]); g.addColorStop(0, '#f0c24a'); g.addColorStop(1, '#b8861c');
+      x.beginPath(); plate.forEach((p, k) => k ? x.lineTo(...p) : x.moveTo(...p)); x.closePath(); x.fillStyle = g; x.fill();
+      x.strokeStyle = 'rgba(60,30,0,.55)'; x.lineWidth = u * 0.012; x.stroke();
+      x.beginPath(); x.moveTo(m[0] - u * 0.34, ny + u * 0.04); x.lineTo(m[0] - u * 0.62, ey + u * 0.14); x.moveTo(m[0] + u * 0.34, ny + u * 0.04); x.lineTo(m[0] + u * 0.62, ey + u * 0.14); x.moveTo(m[0] - u * 0.26, ey - u * 0.4); x.lineTo(m[0] + u * 0.26, ey - u * 0.4); x.stroke();
+      x.restore();
+      const l = cpt(61), r = cpt(291); x.strokeStyle = '#3a2405'; x.lineWidth = u * 0.03; x.lineCap = 'round'; x.beginPath(); x.moveTo(l[0] - u * 0.04, l[1] + u * 0.01); x.lineTo(r[0] + u * 0.04, r[1] + u * 0.01); x.stroke();
+      x.save(); x.shadowColor = '#5fd8ff'; x.shadowBlur = u * 0.08; x.fillStyle = '#e9fbff';
+      for (const e of [EYE_A, EYE_B]) { polyPath(x, e, 1.5); x.fill(); }
+      x.restore(); cutEyes(x); cut(x, LIPS_IN, 1); } },
+  { id: 'captain', name: 'Star captain', kind: 'paint', whole: true, anchor: () => [0, 0],
+    draw(x) { const u = U(); cowl(x, '#1f3f8f', 'rgba(255,255,255,.1)');
+      const a = centroid(BROW_A), b = centroid(BROW_B), top = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - u * 0.32];
+      x.fillStyle = '#f5f5f5'; x.font = `800 ${Math.round(u * 0.3)}px "Helvetica Neue", Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.save(); x.translate(...top); x.scale(-1, 1); x.fillText('A', 0, 0); x.restore();
+      for (const s of [0, 1]) { const c = eyeC(s), o = outward(s); x.strokeStyle = '#f5f5f5'; x.lineCap = 'round';
+        for (let k = 0; k < 3; k++) { x.lineWidth = u * (0.05 - k * 0.012); x.beginPath(); x.moveTo(c[0] + o * u * 0.32, c[1] - u * (0.22 - k * 0.08)); x.lineTo(c[0] + o * u * (0.55 - k * 0.04), c[1] - u * (0.34 - k * 0.07)); x.stroke(); } }
+      cutEyes(x, 1.55); } },
+  { id: 'joker', name: 'Joker', kind: 'paint', whole: true, anchor: () => [0, 0],
+    draw(x) { const u = U(); fillFace(x, '#ecebe4');
+      x.save(); x.filter = `blur(${u * 0.05}px)`; x.fillStyle = 'rgba(25,30,45,.92)';
+      for (const s of [0, 1]) { const c = eyeC(s); x.beginPath(); x.ellipse(c[0], c[1] - u * 0.02, u * 0.24, u * 0.2, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(c[0] + outward(s) * u * 0.02, c[1] + u * 0.2, u * 0.06, u * 0.12, 0, 0, 7); x.fill(); }
+      x.restore();
+      const l = cpt(61), r = cpt(291), w = r[0] - l[0];
+      x.save(); x.filter = `blur(${u * 0.012}px)`; polyPath(x, LIPS_OUT, 1.12); x.fillStyle = '#b3101e'; x.fill();
+      x.strokeStyle = '#b3101e'; x.lineCap = 'round'; x.lineWidth = u * 0.07;
+      x.beginPath(); x.moveTo(l[0] + w * 0.08, l[1]); x.quadraticCurveTo(l[0] - w * 0.35, l[1] + u * 0.02, l[0] - w * 0.55, l[1] - u * 0.22); x.stroke();
+      x.beginPath(); x.moveTo(r[0] - w * 0.08, r[1]); x.quadraticCurveTo(r[0] + w * 0.35, r[1] + u * 0.02, r[0] + w * 0.55, r[1] - u * 0.22); x.stroke();
+      x.restore(); cutEyes(x); cut(x, LIPS_IN, 1); } },
 ];
 
 // ---------- undo / layers ----------
