@@ -58,6 +58,20 @@
   .swatches input { width: 26px; height: 26px; border: 0; padding: 0; background: none; cursor: pointer; }
   .row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #555; }
   .row input[type=range] { flex: 1; }
+  .designs { max-height: 72vh; overflow-y: auto; align-content: start; }
+  .hint a { color: inherit; font-weight: 600; margin-left: 6px; }
+  body.embed { background: #f7f6f4; padding: 0; display: block; }
+  .embed .modal { width: 100%; border-radius: 0; box-shadow: none; padding: 10px 12px; background: none; }
+  .embed h1, .embed .hint, .embed .start, .embed #btnSave, .embed #btnCompare, .embed .looks { display: none; }
+  .embed .main { grid-template-columns: 1fr 230px; grid-template-areas: "s b" "d b"; gap: 10px; }
+  .embed .main > div:nth-child(2) { grid-area: s; }
+  .embed .designs { grid-area: d; grid-template-columns: repeat(4, 1fr); gap: 6px; max-height: none; }
+  .embed .side { grid-area: b; }
+  .embed .side h3 { margin: 8px 0 4px; }
+  .embed .card span { font-size: 9.5px; left: 4px; bottom: 3px; padding: 1px 4px; }
+  .embed .card i { display: none; }
+  .embed .tools { margin: 6px 0 0; }
+  .embed .stage canvas { transform: scaleX(-1); }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
@@ -66,7 +80,7 @@
 <body>
 <div class="modal">
   <h1>Paint your face.</h1>
-  <div class="hint">✦ Drag a design onto your face, or paint straight on yourself or on the flat face. Save looks to compare them side by side, live.</div>
+  <div class="hint">✦ Drag a design onto your face, or paint straight on yourself or on the flat face. Save looks to compare them side by side, live.<a href="meet.html">Use it in Google Meet →</a></div>
   <div class="main">
     <div class="designs" id="designs"></div>
     <div>
@@ -108,6 +122,8 @@
 import * as THREE from 'three';
 
 const $ = s => document.querySelector(s);
+const EMBED = new URLSearchParams(location.search).has('embed');
+document.body.classList.toggle('embed', EMBED);
 const OBJ_URL = 'https://cdn.jsdelivr.net/gh/google-ai-edge/mediapipe@v0.10.14/mediapipe/modules/face_geometry/data/canonical_face_model.obj';
 const TEX = 1024, NV = 468;
 const EYE_A = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
@@ -197,6 +213,57 @@ const DESIGNS = [
       x.fillStyle = '#b3122e'; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
       x.strokeStyle = '#5c0716'; x.lineWidth = r * 0.09;
       for (let k = 0; k < 4; k++) { x.beginPath(); x.arc(cx + r * 0.05 * k, cy - r * 0.03 * k, r * (0.25 + k * 0.2), k * 1.3, k * 1.3 + 4.2); x.stroke(); } } },
+  { id: 'bolt', name: 'Lightning', kind: 'ink', anchor: () => { const p = cpt(33); return [p[0] + outward(0) * U() * 0.18, p[1] - U() * 0.02]; },
+    draw(x, [cx, cy]) { const u = U() * 0.12, o = outward(0); x.fillStyle = '#121212';
+      const P = [[0.15, -1], [-0.35, 0.08], [0.02, 0.08], [-0.2, 1], [0.38, -0.2], [0.02, -0.2], [0.35, -1]];
+      x.beginPath(); P.forEach(([a, b], k) => { const q = [cx + o * a * u, cy + b * u]; k ? x.lineTo(...q) : x.moveTo(...q); }); x.closePath(); x.fill(); } },
+  { id: 'heart', name: 'Heart', kind: 'ink', anchor: () => { const c = eyeC(1); return [c[0] + outward(1) * U() * 0.04, c[1] + U() * 0.3]; },
+    draw(x, [cx, cy]) { const r = U() * 0.045; x.strokeStyle = '#141414'; x.lineWidth = r * 0.22; x.lineJoin = 'round';
+      x.beginPath(); x.moveTo(cx, cy + r * 1.1); x.bezierCurveTo(cx - r * 1.6, cy, cx - r * 1.1, cy - r * 1.25, cx, cy - r * 0.45); x.bezierCurveTo(cx + r * 1.1, cy - r * 1.25, cx + r * 1.6, cy, cx, cy + r * 1.1); x.stroke(); } },
+  { id: 'constellation', name: 'Constellation', kind: 'ink', anchor: () => { const c = centroid(BROW_A); return [c[0] + outward(0) * U() * 0.02, c[1] - U() * 0.24]; },
+    draw(x, [cx, cy]) { const u = U(), o = outward(0);
+      const P = [[-0.2, 0.04], [-0.1, -0.02], [-0.01, 0.01], [0.07, -0.03], [0.1, 0.06], [0.2, 0.08], [0.19, -0.03]].map(([a, b]) => [cx + o * a * u, cy + b * u]);
+      x.strokeStyle = '#1b1b24'; x.lineWidth = Math.max(1, u * 0.004);
+      x.beginPath(); [0, 1, 2, 3, 4, 5, 6, 3].forEach((i, k) => k ? x.lineTo(...P[i]) : x.moveTo(...P[i])); x.stroke();
+      x.fillStyle = '#1b1b24'; P.forEach(([px, py], k) => { const r = u * (k === 2 || k === 5 ? 0.014 : 0.009); x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); });
+      const [sx, sy] = P[2], L = u * 0.03; x.beginPath(); x.moveTo(sx - L, sy); x.lineTo(sx + L, sy); x.moveTo(sx, sy - L); x.lineTo(sx, sy + L); x.stroke(); } },
+  { id: 'butterfly', name: 'Butterfly', kind: 'ink', anchor: () => { const c = eyeC(1); return [c[0] + outward(1) * U() * 0.2, c[1] + U() * 0.6]; },
+    draw(x, [cx, cy]) { const u = U() * 0.09;
+      x.save(); x.filter = `blur(${Math.max(2, u * 0.12)}px)`; x.globalAlpha = 0.55;
+      for (const [dx, dy, r, c] of [[-0.8, -0.5, 0.9, '#3d7bd9'], [0.8, -0.5, 0.9, '#7a4fd1'], [-0.6, 0.55, 0.6, '#d94f9c'], [0.6, 0.55, 0.6, '#3dbfd9'], [1.4, -1.1, 0.35, '#7a4fd1']]) { x.fillStyle = c; x.beginPath(); x.arc(cx + dx * u, cy + dy * u, r * u, 0, 7); x.fill(); }
+      x.restore();
+      x.strokeStyle = '#141414'; x.lineWidth = Math.max(1.2, u * 0.05); x.lineJoin = 'round';
+      for (const s of [-1, 1]) {
+        x.beginPath(); x.moveTo(cx, cy - u * 0.1); x.bezierCurveTo(cx + s * u * 0.5, cy - u * 1.4, cx + s * u * 1.7, cy - u * 1.1, cx + s * u * 1.2, cy - u * 0.1); x.quadraticCurveTo(cx + s * u * 0.8, cy + u * 0.05, cx, cy); x.stroke();
+        x.beginPath(); x.moveTo(cx, cy + u * 0.05); x.bezierCurveTo(cx + s * u * 0.9, cy + u * 0.1, cx + s * u * 1.1, cy + u * 1.0, cx + s * u * 0.4, cy + u * 0.95); x.quadraticCurveTo(cx + s * u * 0.1, cy + u * 0.6, cx, cy + u * 0.3); x.stroke();
+        x.beginPath(); x.moveTo(cx, cy - u * 0.55); x.quadraticCurveTo(cx + s * u * 0.2, cy - u * 0.9, cx + s * u * 0.35, cy - u * 1.0); x.stroke();
+      }
+      x.fillStyle = '#141414'; x.beginPath(); x.ellipse(cx, cy + u * 0.05, u * 0.09, u * 0.6, 0, 0, 7); x.fill(); } },
+  { id: 'script', name: 'Script', kind: 'ink', anchor: () => { const a = centroid(BROW_A), b = centroid(BROW_B); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - U() * 0.3]; },
+    draw(x, [cx, cy]) { const u = U();
+      x.save(); x.translate(cx, cy); x.scale(-1, 1);
+      x.fillStyle = '#16161c'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = `italic 400 ${Math.round(u * 0.17)}px "Snell Roundhand", "Apple Chancery", "Brush Script MT", "Segoe Script", cursive`;
+      x.fillText('carpe diem', 0, 0); x.restore(); } },
+  { id: 'moon', name: 'Dotwork moon', kind: 'ink', anchor: () => { const c = centroid(BROW_B); return [c[0] + outward(1) * U() * 0.08, c[1] - U() * 0.2]; },
+    draw(x, [cx, cy]) { const R = U() * 0.085, o = outward(1), hx = cx - o * R * 0.5, hy = cy - R * 0.12; x.fillStyle = '#17171c';
+      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let k = 0; k < 900; k++) {
+        const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * R, px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+        const inner = Math.hypot(px - hx, py - hy) / (R * 0.9); if (inner < 1 || rnd() > 0.25 + 0.75 * Math.min(1, (inner - 1) * 3)) continue;
+        x.beginPath(); x.arc(px, py, Math.max(0.9, R * 0.03), 0, 7); x.fill();
+      } } },
+  { id: 'freckles', name: 'Freckles', kind: 'ink', whole: true, anchor: () => [0, 0],
+    draw(x) { const u = U(); let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const nose = cpt(197), spots = [[nose[0], nose[1] + u * 0.04, u * 0.17, u * 0.07, 26]];
+      for (const s of [0, 1]) { const c = eyeC(s); spots.push([c[0] - outward(s) * u * 0.02, c[1] + u * 0.3, u * 0.2, u * 0.11, 34]); }
+      x.save(); x.filter = `blur(${Math.max(0.6, u * 0.003)}px)`;
+      for (const [sx, sy, rx, ry, n] of spots) for (let k = 0; k < n; k++) {
+        const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd());
+        x.fillStyle = `rgba(${110 + rnd() * 30 | 0},${62 + rnd() * 20 | 0},${36 + rnd() * 14 | 0},${0.45 + rnd() * 0.35})`;
+        x.beginPath(); x.arc(sx + Math.cos(a) * r * rx, sy + Math.sin(a) * r * ry, u * (0.005 + rnd() * 0.007), 0, 7); x.fill();
+      }
+      x.restore(); } },
   { id: 'war', name: 'War paint', kind: 'paint', anchor: () => [TEX / 2, eyeC(0)[1] + U() * 0.3],
     draw(x, [cx, cy]) { const u = U(), dy = cy - (eyeC(0)[1] + u * 0.3); x.strokeStyle = '#141414'; x.lineCap = 'round'; x.lineWidth = u * 0.075;
       for (const s of [0, 1]) { const c = eyeC(s), o = outward(s); for (const k of [0, 1]) { const y = c[1] + u * (0.27 + k * 0.14) + dy; x.beginPath(); x.moveTo(c[0] - o * u * 0.16, y - u * 0.02); x.lineTo(c[0] + o * u * 0.26, y + u * 0.03); x.stroke(); } } } },
@@ -322,7 +389,7 @@ function setSource(w, h) {
   stage.style.aspectRatio = `${w}/${h}`;
   resize();
 }
-function resize() { const r = stage.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); }
+function resize() { if (EMBED) { renderer.setPixelRatio(1); renderer.setSize(SW, SH, false); return; } const r = stage.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); }
 new ResizeObserver(resize).observe(stage);
 
 // ---------- landmarks -> projected mesh ----------
@@ -356,7 +423,7 @@ function pickTex(sx, sy) {
   }
   return best;
 }
-const stageToTex = e => { if (comparing) return null; const r = glc.getBoundingClientRect(); return pickTex((e.clientX - r.left) / r.width * SW - SW / 2, SH / 2 - (e.clientY - r.top) / r.height * SH); };
+const stageToTex = e => { if (comparing) return null; const r = glc.getBoundingClientRect(), fx = EMBED ? r.right - e.clientX : e.clientX - r.left; return pickTex(fx / r.width * SW - SW / 2, SH / 2 - (e.clientY - r.top) / r.height * SH); };
 attachPainter(glc, stageToTex);
 
 // ---------- demo head ----------
@@ -407,6 +474,13 @@ function stepDemo(dt) {
 // ---------- sources ----------
 const video = document.createElement('video'); video.playsInline = true; video.muted = true;
 let mode = null, landmarker = null, lastVT = -1, lastRes = null, videoTex = null;
+async function loadLandmarker() {
+  const { FaceLandmarker, FilesetResolver } = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const fs = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  return FaceLandmarker.createFromOptions(fs, {
+    baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: 'GPU' },
+    runningMode: 'VIDEO', numFaces: 1 });
+}
 async function init() {
   $('#status').textContent = 'Loading face model…';
   await loadMesh();
@@ -415,7 +489,8 @@ async function init() {
   uniforms.uInk.value = inkTex; uniforms.uPaint.value = paintTex;
   buildCards();
   $('#status').textContent = '';
-  if (new URLSearchParams(location.search).has('demo')) startDemo();
+  if (EMBED) startEmbed();
+  else if (new URLSearchParams(location.search).has('demo')) startDemo();
 }
 function startDemo() {
   setSource(1280, 720); buildDemo();
@@ -434,15 +509,47 @@ $('#btnCam').onclick = async () => {
     uniforms.uVideo.value = videoTex; uniforms.uMirror.value = 1; uniforms.uLinear.value = 0;
     $('#start').style.display = 'none';
     $('#status').textContent = 'Loading face tracking…';
-    const { FaceLandmarker, FilesetResolver } = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
-    const fs = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-    landmarker = await FaceLandmarker.createFromOptions(fs, {
-      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: 'GPU' },
-      runningMode: 'VIDEO', numFaces: 1 });
+    landmarker = await loadLandmarker();
     mode = 'camera'; smooth = null; hasFace = false;
     $('#status').textContent = '';
   } catch (e) { $('#status').textContent = 'Camera unavailable: ' + e.message; }
 };
+
+// ---------- video call embed ----------
+const NS = 'facepaint';
+const src = mkCanvas(2, 2), srcX = src.getContext('2d');
+let host = null, srcTex = null, lastTs = 0;
+function startEmbed() {
+  srcTex = mkTex(src);
+  uniforms.uVideo.value = srcTex; uniforms.uMirror.value = 0; uniforms.uLinear.value = 0;
+  $('#status').textContent = 'Turn your camera off and on';
+  if (parent !== window) parent.postMessage({ ns: NS, t: 'ready' }, '*');
+  loadLandmarker().then(l => { landmarker = l; }, e => { $('#status').textContent = 'Face tracking unavailable: ' + e.message; });
+}
+function onFrame(bm) {
+  if (src.width !== bm.width || src.height !== bm.height) { src.width = bm.width; src.height = bm.height; srcTex.dispose(); srcTex = mkTex(src); uniforms.uVideo.value = srcTex; setSource(bm.width, bm.height); }
+  srcX.drawImage(bm, 0, 0); bm.close(); srcTex.needsUpdate = true;
+  if (landmarker) {
+    lastTs = Math.max(lastTs + 1, performance.now());
+    updateFace(landmarker.detectForVideo(src, lastTs).faceLandmarks?.[0] || null, false);
+    $('#status').textContent = hasFace ? '' : 'Looking for your face…';
+  } else $('#status').textContent = 'Loading face tracking…';
+  renderer.setViewport(0, 0, SW, SH);
+  cam.left = -SW / 2; cam.right = SW / 2; cam.top = SH / 2; cam.bottom = -SH / 2; cam.updateProjectionMatrix();
+  renderer.render(scene, cam);
+  return createImageBitmap(glc);
+}
+window.addEventListener('message', async e => {
+  const d = e.data;
+  if (!EMBED || e.source !== parent || !d || d.ns !== NS) return;
+  host = e.origin;
+  if (d.t === 'hello' && tris) parent.postMessage({ ns: NS, t: 'ready' }, host);
+  else if (d.t === 'frame' && d.bitmap && tris) {
+    let out = null;
+    try { out = await onFrame(d.bitmap); } catch { }
+    parent.postMessage({ ns: NS, t: 'out', bitmap: out }, host, out ? [out] : []);
+  }
+});
 
 // ---------- design cards + drag and drop ----------
 function buildCards() {

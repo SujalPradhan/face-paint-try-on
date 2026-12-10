@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Face paint in Google Meet</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; background: radial-gradient(circle at 30% 20%, #5b5560, #2a262c 70%); color: #1c1c1e; min-height: 100vh; display: flex; justify-content: center; padding: 4vh 12px; }
+  .modal { width: min(820px, 97vw); background: #f7f6f4; border-radius: 28px; padding: 28px 32px; box-shadow: 0 30px 80px rgba(0,0,0,.45); align-self: start; }
+  h1 { margin: 0 0 6px; font-size: 26px; font-weight: 600; }
+  p { color: #555; font-size: 14px; line-height: 1.5; margin: 6px 0; }
+  ol { padding-left: 20px; font-size: 14px; line-height: 1.7; }
+  .mark { display: inline-block; background: #1c1c1e; color: #fff; text-decoration: none; padding: 10px 20px; border-radius: 999px; font-weight: 600; cursor: grab; margin: 10px 0 4px; }
+  .mark.wait { opacity: .4; pointer-events: none; }
+  h2 { font-size: 15px; margin: 22px 0 6px; }
+  button { font: inherit; border: 0; cursor: pointer; border-radius: 999px; padding: 8px 16px; background: #fff; color: #1c1c1e; box-shadow: inset 0 0 0 1px #d6d3ce; font-size: 13px; }
+  video { width: 100%; max-width: 420px; border-radius: 14px; background: #ddd; display: block; margin-top: 10px; transform: scaleX(-1); }
+  .muted { color: #888; font-size: 12.5px; }
+  a { color: inherit; }
+  kbd { font: inherit; background: #fff; border: 1px solid #d6d3ce; border-radius: 5px; padding: 0 5px; }
+</style>
+</head>
+<body>
+<div class="modal">
+  <h1>Face paint in Google Meet</h1>
+  <p>A bookmark that lets you paint your face live in a Google Meet call. Everyone in the call sees it. Your camera never leaves your computer.</p>
+  <a class="mark wait" id="mark" href="#">Face paint</a>
+  <div class="muted">Drag this button to your bookmarks bar.</div>
+  <h2>How to use it</h2>
+  <ol>
+    <li>Show your bookmarks bar (<kbd>⌘</kbd> <kbd>Shift</kbd> <kbd>B</kbd> on Mac, <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>B</kbd> on Windows) and drag the button above onto it.</li>
+    <li>Join your call, then click the <b>Face paint</b> bookmark. A panel opens.</li>
+    <li>Turn your camera off and back on.</li>
+    <li>Drop designs on the flat face or the preview, or paint with the brush. <b>–</b> hides the panel, <b>On</b> switches the effect off, <b>×</b> closes it.</li>
+  </ol>
+  <p class="muted">Made for Chrome on a computer. Other browser calls (Zoom or Teams on the web) work the same way but are untested. Your self view in Meet is mirrored, so writing looks backwards to you and reads the right way to everyone else.</p>
+  <h2>Test it here first</h2>
+  <p>Runs the bookmark on this page and starts your camera, the way a call would.</p>
+  <button id="test">Test with my camera</button>
+  <video id="v" playsinline muted></video>
+  <h2>If clicking the bookmark does nothing</h2>
+  <p>Open the browser console (<kbd>⌘</kbd> <kbd>Option</kbd> <kbd>J</kbd>, or <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>J</kbd>) on the call page, paste the code and press Enter. Chrome may ask you to type <i>allow pasting</i> first.</p>
+  <button id="copy">Copy code</button>
+  <p><a href="./">← Back to face paint</a></p>
+</div>
+<script>
+const base = new URL('.', location.href).href;
+let code = '';
+fetch('bookmarklet.js').then(r => r.text()).then(t => {
+  code = t.replace('__BASE__', base);
+  const mark = document.getElementById('mark');
+  mark.href = 'javascript:' + encodeURIComponent(code.replace(/\s*\n\s*/g, ' '));
+  mark.classList.remove('wait');
+  mark.onclick = e => { e.preventDefault(); alert('Drag this to your bookmarks bar, then click it during a call.'); };
+});
+document.getElementById('copy').onclick = async e => { await navigator.clipboard.writeText(code); e.target.textContent = 'Copied'; };
+document.getElementById('test').onclick = async e => {
+  if (!code) return;
+  new Function(code)();
+  e.target.disabled = true;
+  const v = document.getElementById('v');
+  try {
+    v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
+    v.play();
+  } catch (err) { e.target.textContent = 'Camera unavailable: ' + err.message; }
+};
+</script>
+</body>
+</html>
