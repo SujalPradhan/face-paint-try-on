@@ -32,7 +32,7 @@ Every design is a plugin, and you can add, change or remove them.
 
 Click **+ Add with AI**, say what you want ("a Charlie Chaplin moustache"), then either:
 
-- click **Make it**. This asks [LLM Foundry](https://llmfoundry.straive.com/) (gpt-4.1) for the design and adds it, retrying once if the code has an error. It uses your LLM Foundry sign-in, so you need to be logged in there and on the Straive network. If the browser blocks the sign-in cookie, paste your LLM Foundry token into the box that appears. It is kept only while the page is open.
+- click **Make it**. This asks [LLM Foundry](https://llmfoundry.straive.com/) (gpt-4.1) for the design and adds it, retrying once if the code has an error. It uses your LLM Foundry sign-in, so you need to be logged in there and on the Straive network. If the browser blocks the sign-in cookie, paste your LLM Foundry token into the box that appears. It is saved in this browser.
 - or click **Copy prompt**, paste it into ChatGPT or Claude, paste the reply back and click **Add**.
 
 Hover a card for **✎** (change it with AI, optionally replacing the original) and **×** (hide a built-in, delete your own). **Show hidden** brings built-ins back.
