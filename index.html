@@ -64,8 +64,29 @@
   .embed .modal { width: 100%; border-radius: 0; box-shadow: none; padding: 10px 12px; background: none; }
   .embed h1, .embed .hint, .embed .start, .embed #btnSave, .embed #btnCompare, .embed .looks { display: none; }
   .embed .main { grid-template-columns: 1fr 230px; grid-template-areas: "s b" "d b"; gap: 10px; }
+  .card.on { border-color: #1c1c1e; }
+  .card .acts { position: absolute; left: 4px; top: 4px; display: none; gap: 3px; }
+  .card:hover .acts { display: flex; }
+  .card .acts button { padding: 0 6px; font-size: 11px; line-height: 18px; background: rgba(0,0,0,.65); }
+  .card i.obj { background: #2f6b8a; }
+  .card i.mine { background: #6b4fb8; }
+  .dbar { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .dbar button { padding: 6px 11px; font-size: 12px; }
+  .sheet { position: fixed; inset: 0; background: rgba(28,28,30,.45); display: flex; align-items: center; justify-content: center; z-index: 5; padding: 10px; }
+  .sheet[hidden], .sheet [hidden] { display: none; }
+  .sheet > div { background: #f7f6f4; border-radius: 18px; padding: 18px 20px; width: min(520px, 100%); max-height: 100%; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .sheet h2 { margin: 0 0 10px; font-size: 18px; }
+  .sheet p { margin: 12px 0 6px; font-size: 13px; color: #444; }
+  .sheet input[type=text], .sheet textarea { width: 100%; font: inherit; font-size: 13px; border: 1px solid #d6d3ce; border-radius: 10px; padding: 8px 10px; background: #fff; }
+  .sheet textarea { height: 120px; font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; resize: vertical; }
+  .sheet .acts { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+  .sheet .acts button { padding: 8px 14px; font-size: 13px; }
+  .sheet label { display: flex; gap: 6px; align-items: center; font-size: 13px; margin-top: 10px; }
+  .sheet .err { color: #b3122e; font-size: 12.5px; margin-top: 8px; white-space: pre-wrap; }
+  .sheet .err:empty { display: none; }
   .embed .main > div:nth-child(2) { grid-area: s; }
-  .embed .designs { grid-area: d; grid-template-columns: repeat(4, 1fr); gap: 6px; max-height: none; }
+  .embed .dcol { grid-area: d; }
+  .embed .designs { grid-template-columns: repeat(4, 1fr); gap: 6px; max-height: none; }
   .embed .side { grid-area: b; }
   .embed .side h3 { margin: 8px 0 4px; }
   .embed .card span { font-size: 9.5px; left: 4px; bottom: 3px; padding: 1px 4px; }
@@ -82,7 +103,13 @@
   <h1>Paint your face.</h1>
   <div class="hint">✦ Drag a design onto your face, or paint straight on yourself or on the flat face. Save looks to compare them side by side, live.<a href="meet.html">Use it in Google Meet →</a></div>
   <div class="main">
-    <div class="designs" id="designs"></div>
+    <div class="dcol">
+      <div class="dbar">
+        <button class="ghost" id="btnAdd">+ Add with AI</button>
+        <button class="ghost" id="btnHidden" hidden></button>
+      </div>
+      <div class="designs" id="designs"></div>
+    </div>
     <div>
       <div class="stage" id="stage">
         <canvas id="gl"></canvas>
@@ -115,6 +142,25 @@
       <h3>Size</h3>
       <div class="row"><input type="range" id="size" min="3" max="70" value="14"><span id="sizeV">14</span></div>
     </div>
+  </div>
+</div>
+<div class="sheet" id="sheet" hidden>
+  <div>
+    <h2 id="aiTitle">Add a design with AI</h2>
+    <p>1. Say what you want, then copy the prompt into ChatGPT or Claude.</p>
+    <input type="text" id="aiWant" placeholder="A Charlie Chaplin moustache">
+    <div class="acts"><button id="aiCopy">Copy prompt</button><span class="muted" id="aiCopied"></span></div>
+    <textarea id="aiPrompt" readonly hidden></textarea>
+    <p>2. Paste the reply here.</p>
+    <textarea id="aiPaste" placeholder="Paste the code from the reply"></textarea>
+    <label id="aiReplaceRow" hidden><input type="checkbox" id="aiReplace" checked> Replace <b id="aiReplaceName"></b></label>
+    <div class="err" id="aiErr"></div>
+    <div class="acts">
+      <button id="aiAdd">Add</button>
+      <button class="ghost" id="aiClose">Cancel</button>
+      <button class="ghost" id="aiExport" hidden></button>
+    </div>
+    <p class="muted">Only paste code from your own chat. It runs on this page. Designs are saved in this browser, and the site and the Meet panel keep separate lists. Use Copy my designs to move them across.</p>
   </div>
 </div>
 
@@ -201,6 +247,35 @@ function cowl(x, color, sheen) {
 }
 
 const DESIGNS = [
+  { id: 'halo', name: 'Halo', kind: 'scene',
+    frame(front, back, s) { const f = s.face; if (!f) return;
+      const c = [f.top[0] + f.up[0] * f.size * 0.22, f.top[1] + f.up[1] * f.size * 0.22];
+      front.save(); front.translate(c[0], c[1]); front.rotate(f.roll);
+      front.shadowColor = '#ffe27a'; front.shadowBlur = f.size * 0.08; front.strokeStyle = '#ffd84a'; front.lineWidth = f.size * 0.035;
+      front.beginPath(); front.ellipse(0, 0, f.size * 0.36, f.size * 0.085, 0, 0, Math.PI * 2); front.stroke();
+      front.restore(); } },
+  { id: 'bulbs', name: 'Orbiting bulbs', kind: 'scene', needs: ['person'],
+    frame(front, back, s) { const f = s.face; if (!f) return;
+      const cx = (f.top[0] + f.chin[0]) / 2, cy = (f.top[1] + f.chin[1]) / 2, R = f.size * 0.95, n = 6;
+      for (let k = 0; k < n; k++) {
+        const a = s.t * 1.4 + k * Math.PI * 2 / n, depth = Math.sin(a), ox = Math.cos(a) * R, oy = depth * R * 0.2 - f.size * 0.25;
+        const x = cx + ox * Math.cos(f.roll) - oy * Math.sin(f.roll), y = cy + ox * Math.sin(f.roll) + oy * Math.cos(f.roll);
+        const r = f.size * 0.06 * (1 + 0.3 * depth), g = depth > 0 ? front : back, hue = (k * 60 + s.t * 40) % 360;
+        const grd = g.createRadialGradient(x, y, 0, x, y, r * 2.6);
+        grd.addColorStop(0, `hsla(${hue},100%,92%,1)`); grd.addColorStop(0.35, `hsla(${hue},100%,62%,.9)`); grd.addColorStop(1, `hsla(${hue},100%,50%,0)`);
+        g.fillStyle = grd; g.beginPath(); g.arc(x, y, r * 2.6, 0, Math.PI * 2); g.fill();
+      } } },
+  { id: 'saber', name: 'Lightsaber', kind: 'scene', needs: ['hands'],
+    frame(front, back, s) {
+      for (const h of s.hands) {
+        const a = h.pts[17], b = h.pts[5], dx = b[0] - a[0], dy = b[1] - a[1], w = Math.hypot(dx, dy) || 1, ux = dx / w, uy = dy / w;
+        const p = h.palm, end = [p[0] + ux * w * 6.5, p[1] + uy * w * 6.5];
+        front.lineCap = 'round';
+        front.strokeStyle = '#3c3f45'; front.lineWidth = w * 0.32; front.beginPath(); front.moveTo(p[0] - ux * w * 0.9, p[1] - uy * w * 0.9); front.lineTo(p[0] + ux * w * 0.6, p[1] + uy * w * 0.6); front.stroke();
+        front.save(); front.shadowColor = '#3cf'; front.shadowBlur = w * 0.6; front.strokeStyle = '#4fd8ff'; front.lineWidth = w * 0.26;
+        front.beginPath(); front.moveTo(p[0] + ux * w * 0.6, p[1] + uy * w * 0.6); front.lineTo(...end); front.stroke();
+        front.shadowBlur = 0; front.strokeStyle = '#f2fdff'; front.lineWidth = w * 0.1; front.stroke(); front.restore();
+      } } },
   { id: 'tear', name: 'Teardrop', kind: 'ink', anchor: () => { const c = eyeC(0); return [c[0] + outward(0) * U() * 0.1, c[1] + U() * 0.33]; },
     draw(x, [cx, cy]) { const r = U() * 0.035; x.strokeStyle = '#141414'; x.lineWidth = r * 0.42; x.lineJoin = 'round';
       x.beginPath(); x.moveTo(cx, cy - r * 2.7); x.quadraticCurveTo(cx + r * 1.15, cy - r * 0.7, cx + r, cy); x.arc(cx, cy, r, 0, Math.PI); x.quadraticCurveTo(cx - r * 1.15, cy - r * 0.7, cx, cy - r * 2.7); x.stroke(); } },
@@ -412,12 +487,27 @@ renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 let SW = 1280, SH = 720;
 const cam = new THREE.OrthographicCamera(-640, 640, 360, -360, 1, 5000); cam.position.z = 2000;
 const scene = new THREE.Scene();
-const uniforms = { uVideo: { value: null }, uInk: { value: null }, uPaint: { value: null }, uSize: { value: new THREE.Vector2(SW, SH) }, uMirror: { value: 1 }, uLinear: { value: 0 } };
+const mkMask = (w, h) => { const t = new THREE.DataTexture(new Uint8Array(w * h), w, h, THREE.RedFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+let maskTex = mkMask(1, 1);
+const uniforms = { uVideo: { value: null }, uInk: { value: null }, uPaint: { value: null }, uSize: { value: new THREE.Vector2(SW, SH) }, uMirror: { value: 1 }, uLinear: { value: 0 },
+  uBack: { value: null }, uFront: { value: null }, uMask: { value: maskTex }, uBackOn: { value: 0 }, uMaskOn: { value: 0 } };
 const vs = `varying vec2 vUv; varying vec2 vScreen; uniform vec2 uSize;
   void main(){ vUv = uv; vScreen = (modelMatrix * vec4(position, 1.0)).xy / uSize + 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const skinFn = `uniform sampler2D uVideo; uniform float uMirror; uniform float uLinear; varying vec2 vScreen;
-  vec3 skin(){ vec2 s = vec2(uMirror > 0.5 ? 1.0 - vScreen.x : vScreen.x, vScreen.y); vec3 c = texture2D(uVideo, s).rgb; return uLinear > 0.5 ? pow(c, vec3(1.0 / 2.2)) : c; }`;
-const bgMat = new THREE.ShaderMaterial({ uniforms, vertexShader: vs, fragmentShader: `${skinFn} void main(){ gl_FragColor = vec4(skin(), 1.0); }`, depthWrite: false });
+  vec2 srcUv(){ return vec2(uMirror > 0.5 ? 1.0 - vScreen.x : vScreen.x, vScreen.y); }
+  vec3 skin(){ vec3 c = texture2D(uVideo, srcUv()).rgb; return uLinear > 0.5 ? pow(c, vec3(1.0 / 2.2)) : c; }`;
+const bgMat = new THREE.ShaderMaterial({ uniforms, vertexShader: vs, depthWrite: false, fragmentShader: `${skinFn}
+  uniform sampler2D uBack; uniform sampler2D uMask; uniform float uBackOn; uniform float uMaskOn;
+  void main(){
+    vec3 c = skin();
+    if (uBackOn > 0.5) {
+      vec4 b = texture2D(uBack, vScreen);
+      vec2 s = srcUv();
+      float p = uMaskOn > 0.5 ? smoothstep(0.35, 0.75, texture2D(uMask, vec2(s.x, 1.0 - s.y)).r) : 0.0;
+      c = mix(c, b.rgb, b.a * (1.0 - p));
+    }
+    gl_FragColor = vec4(c, 1.0);
+  }` });
 const bgQuad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), bgMat); bgQuad.position.z = -1500; bgQuad.renderOrder = -1; bgQuad.frustumCulled = false; scene.add(bgQuad);
 const faceMat = new THREE.ShaderMaterial({ uniforms, vertexShader: vs, side: THREE.DoubleSide, fragmentShader: `${skinFn}
   uniform sampler2D uInk; uniform sampler2D uPaint; varying vec2 vUv;
@@ -439,10 +529,19 @@ function buildFace() {
   faceMesh = new THREE.Mesh(faceGeo, faceMat); faceMesh.frustumCulled = false; faceMesh.visible = false; scene.add(faceMesh);
 }
 const mkTex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; return t; };
+const frontMat = new THREE.ShaderMaterial({ uniforms, vertexShader: vs, transparent: true, depthTest: false, depthWrite: false,
+  fragmentShader: `uniform sampler2D uFront; varying vec2 vScreen; void main(){ gl_FragColor = texture2D(uFront, vScreen); }` });
+const frontQuad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), frontMat); frontQuad.position.z = 1000; frontQuad.renderOrder = 10; frontQuad.frustumCulled = false; frontQuad.visible = false; scene.add(frontQuad);
+const sceneF = mkCanvas(SW, SH), sceneB = mkCanvas(SW, SH), sceneFX = sceneF.getContext('2d'), sceneBX = sceneB.getContext('2d');
+let sceneFTex = mkTex(sceneF), sceneBTex = mkTex(sceneB);
+uniforms.uFront.value = sceneFTex; uniforms.uBack.value = sceneBTex;
 
 function setSource(w, h) {
   SW = w; SH = h; uniforms.uSize.value.set(w, h);
-  bgQuad.scale.set(w, h, 1);
+  bgQuad.scale.set(w, h, 1); frontQuad.scale.set(w, h, 1);
+  sceneF.width = sceneB.width = w; sceneF.height = sceneB.height = h;
+  sceneFTex.dispose(); sceneBTex.dispose(); sceneFTex = mkTex(sceneF); sceneBTex = mkTex(sceneB);
+  uniforms.uFront.value = sceneFTex; uniforms.uBack.value = sceneBTex;
   stage.style.aspectRatio = `${w}/${h}`;
   resize();
 }
@@ -531,12 +630,61 @@ function stepDemo(dt) {
 // ---------- sources ----------
 const video = document.createElement('video'); video.playsInline = true; video.muted = true;
 let mode = null, landmarker = null, lastVT = -1, lastRes = null, videoTex = null;
+let visionP = null;
+const vision = () => visionP ||= import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs')
+  .then(async m => ({ m, fs: await m.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm') }));
+const MODELS = 'https://storage.googleapis.com/mediapipe-models/';
 async function loadLandmarker() {
-  const { FaceLandmarker, FilesetResolver } = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
-  const fs = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-  return FaceLandmarker.createFromOptions(fs, {
-    baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: 'GPU' },
+  const { m, fs } = await vision();
+  return m.FaceLandmarker.createFromOptions(fs, {
+    baseOptions: { modelAssetPath: MODELS + 'face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: 'GPU' },
     runningMode: 'VIDEO', numFaces: 1 });
+}
+
+let note = '', noteTimer = 0, baseStatus = '';
+function setStatus(msg) { baseStatus = msg; $('#status').textContent = note || msg; }
+function flash(msg, ms = 2500) { note = msg; clearTimeout(noteTimer); if (msg && ms) noteTimer = setTimeout(() => flash(''), ms); $('#status').textContent = note || baseStatus; }
+
+const extras = { hands: null, person: null, loading: new Set() };
+let hands = [];
+const segC = mkCanvas(256, 144), segX = segC.getContext('2d', { willReadFrequently: true });
+const EXTRA_LOAD = {
+  hands: async () => { const { m, fs } = await vision(); return m.HandLandmarker.createFromOptions(fs, {
+    baseOptions: { modelAssetPath: MODELS + 'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'GPU' }, runningMode: 'VIDEO', numHands: 2 }); },
+  person: async () => { const { m, fs } = await vision(); return m.ImageSegmenter.createFromOptions(fs, {
+    baseOptions: { modelAssetPath: MODELS + 'image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite', delegate: 'GPU' },
+    runningMode: 'VIDEO', outputCategoryMask: false, outputConfidenceMasks: true }); },
+};
+const EXTRA_NAME = { hands: 'hand tracking', person: 'person cut-out' };
+function neededExtras() { const n = new Set(); for (const d of activeScene()) (d.needs || []).forEach(k => n.add(k)); return n; }
+function ensureExtras() {
+  for (const k of neededExtras()) {
+    if (extras[k] || extras.loading.has(k)) continue;
+    extras.loading.add(k); flash(`Loading ${EXTRA_NAME[k]}…`, 0);
+    EXTRA_LOAD[k]().then(t => { extras[k] = t; flash(''); }, e => flash(`${EXTRA_NAME[k]} unavailable: ${e.message}`, 4000)).finally(() => extras.loading.delete(k));
+  }
+}
+function detectExtras(img, ts, mirror) {
+  const need = neededExtras();
+  if (need.has('hands') && extras.hands) {
+    const r = extras.hands.detectForVideo(img, ts);
+    hands = (r.landmarks || []).map(L => {
+      const pts = L.map(p => [(mirror ? 1 - p.x : p.x) * SW, p.y * SH, -p.z * SW]);
+      const palm = [0, 5, 9, 13, 17].reduce((a, i) => [a[0] + pts[i][0] / 5, a[1] + pts[i][1] / 5], [0, 0]);
+      return { pts, palm };
+    });
+  } else hands = [];
+  if (need.has('person') && extras.person) {
+    segC.height = Math.round(segC.width * SH / SW);
+    segX.drawImage(img, 0, 0, segC.width, segC.height);
+    extras.person.segmentForVideo(segC, ts, r => {
+      const mk = r.confidenceMasks?.[0]; if (!mk) return;
+      const f = mk.getAsFloat32Array(), n = mk.width * mk.height;
+      if (maskTex.image.width !== mk.width || maskTex.image.height !== mk.height) { maskTex.dispose(); maskTex = mkMask(mk.width, mk.height); uniforms.uMask.value = maskTex; }
+      const out = maskTex.image.data; for (let i = 0; i < n; i++) out[i] = f[i] * 255;
+      maskTex.needsUpdate = true; uniforms.uMaskOn.value = 1;
+    });
+  } else uniforms.uMaskOn.value = 0;
 }
 async function init() {
   $('#status').textContent = 'Loading face model…';
@@ -544,7 +692,7 @@ async function init() {
   drawTemplate(); buildFace();
   inkTex = mkTex(ink); paintTex = mkTex(paint);
   uniforms.uInk.value = inkTex; uniforms.uPaint.value = paintTex;
-  buildCards();
+  loadMine(); buildCards();
   $('#status').textContent = '';
   if (EMBED) startEmbed();
   else if (new URLSearchParams(location.search).has('demo')) startDemo();
@@ -575,7 +723,7 @@ $('#btnCam').onclick = async () => {
 // ---------- video call embed ----------
 const NS = 'facepaint';
 const src = mkCanvas(2, 2), srcX = src.getContext('2d');
-let host = null, srcTex = null, lastTs = 0;
+let host = null, srcTex = null, lastTs = 0, lastFrameT = 0;
 function startEmbed() {
   srcTex = mkTex(src);
   uniforms.uVideo.value = srcTex; uniforms.uMirror.value = 0; uniforms.uLinear.value = 0;
@@ -589,8 +737,10 @@ function onFrame(bm) {
   if (landmarker) {
     lastTs = Math.max(lastTs + 1, performance.now());
     updateFace(landmarker.detectForVideo(src, lastTs).faceLandmarks?.[0] || null, false);
-    $('#status').textContent = hasFace ? '' : 'Looking for your face…';
-  } else $('#status').textContent = 'Loading face tracking…';
+    detectExtras(src, lastTs, false);
+    setStatus(hasFace ? '' : 'Looking for your face…');
+  } else setStatus('Loading face tracking…');
+  const t = performance.now(); runScene(Math.min(0.1, (t - lastFrameT) / 1000)); lastFrameT = t;
   renderer.setViewport(0, 0, SW, SH);
   cam.left = -SW / 2; cam.right = SW / 2; cam.top = SH / 2; cam.bottom = -SH / 2; cam.updateProjectionMatrix();
   renderer.render(scene, cam);
@@ -608,33 +758,277 @@ window.addEventListener('message', async e => {
   }
 });
 
-// ---------- design cards + drag and drop ----------
-function buildCards() {
-  const box = $('#designs');
-  const crop = 0.16 * TEX, cs = TEX - 2 * crop;
-  for (const d of DESIGNS) {
-    const card = document.createElement('div'); card.className = 'card'; card.draggable = true;
-    const c = mkCanvas(220, 220), x = c.getContext('2d');
-    const li = mkCanvas(), lp = mkCanvas(); d.draw((d.kind === 'ink' ? li : lp).getContext('2d'), d.anchor());
+// ---------- plugins ----------
+const HELPERS = { TEX, cpt, centroid, d2, eyeC, U, outward, taperStroke, star, fillFace, cut, cutEyes, cowl, facePath, polyPath, EYE_A, EYE_B, LIPS_OUT, LIPS_IN, BROW_A, BROW_B };
+const KINDS = { ink: 'tattoo', paint: 'paint', scene: 'object' }, NEEDS = ['hands', 'person'];
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('facepaint.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('facepaint.' + k, JSON.stringify(v)); } catch { flash('Could not save in this browser', 3000); } },
+};
+let mine = [], broken = [];
+const hidden = new Set(store.get('hidden', [])), active = new Set();
+const allDesigns = () => [...mine.map(m => m.d), ...DESIGNS.filter(d => !hidden.has(d.id))];
+const byId = id => allDesigns().find(d => d.id === id);
+const activeScene = () => allDesigns().filter(d => d.kind === 'scene' && active.has(d.id));
+const saveMine = () => store.set('plugins', [...mine.map(({ id, src }) => ({ id, src })), ...broken]);
+const saveHidden = () => store.set('hidden', [...hidden]);
+
+function compile(text) {
+  let code = String(text).trim();
+  const fence = code.match(/```[\w-]*[ \t]*\n?([\s\S]*?)```/); if (fence) code = fence[1].trim();
+  code = code.replace(/^export\s+default\s+/, '').replace(/;\s*$/, '');
+  if (!code) throw new Error('Nothing to add yet. Paste the code from the reply.');
+  let v;
+  try { v = new Function(...Object.keys(HELPERS), `"use strict"; return (${code}\n);`)(...Object.values(HELPERS)); }
+  catch (e) { throw new Error('That code has an error: ' + e.message); }
+  return { code, list: (Array.isArray(v) ? v : [v]).map(check) };
+}
+function check(d) {
+  if (!d || typeof d !== 'object') throw new Error('The reply should be one object like ({ name, kind, draw }).');
+  const name = typeof d.name === 'string' && d.name.trim().slice(0, 40);
+  if (!name) throw new Error('The design needs a name.');
+  if (!KINDS[d.kind]) throw new Error(`kind should be 'ink', 'paint' or 'scene', not ${JSON.stringify(d.kind)}.`);
+  const fn = d.kind === 'scene' ? 'frame' : 'draw';
+  if (typeof d[fn] !== 'function') throw new Error(`${name}: a ${d.kind} design needs a ${fn}() function.`);
+  d.name = name; d.whole = !!d.whole; d.needs = (Array.isArray(d.needs) ? d.needs : []).filter(n => NEEDS.includes(n));
+  if (d.kind !== 'scene') {
+    if (typeof d.anchor !== 'function') d.anchor = () => cpt(1);
+    let a; try { a = d.anchor(); } catch (e) { throw new Error(`${name}: anchor() failed: ${e.message}`); }
+    if (!Array.isArray(a) || !Number.isFinite(a[0]) || !Number.isFinite(a[1])) throw new Error(`${name}: anchor() should return [x, y].`);
+  }
+  d.thumb = thumb(d);
+  return d;
+}
+function serialize(d) {
+  const skip = new Set(['id', 'src', 'thumb']);
+  const body = Object.entries(d).filter(([k, v]) => !skip.has(k) && v !== undefined && !(k === 'whole' && !v) && !(k === 'needs' && !v.length)).map(([k, v]) => {
+    if (typeof v !== 'function') return `  ${k}: ${JSON.stringify(v)}`;
+    const f = v.toString();
+    return '  ' + (f.startsWith(k + '(') || f.startsWith('async ' + k + '(') ? f : `${k}: ${f}`);
+  });
+  return `({\n${body.join(',\n')}\n})`;
+}
+const sourceOf = d => d.src || serialize(d);
+
+const CROP = 0.16 * TEX, CS = TEX - 2 * CROP;
+let faceOnly = null;
+function fakeState(w, h) {
+  const m = p => [w * 0.23 + p[0] / TEX * w * 0.55, h * 0.3 + p[1] / TEX * h * 0.55];
+  const top = m(cpt(10)), chin = m(cpt(152)), size = d2(top, chin);
+  const P = { 0: [0.93, 0.92], 5: [0.8, 0.79], 9: [0.84, 0.83], 13: [0.86, 0.87], 17: [0.87, 0.91] };
+  const pts = Array.from({ length: 21 }, (_, i) => { const k = P[i] || P[Math.max(...Object.keys(P).map(Number).filter(n => n <= i))]; return [k[0] * w, k[1] * h, 0]; });
+  const palm = [0, 5, 9, 13, 17].reduce((a, i) => [a[0] + pts[i][0] / 5, a[1] + pts[i][1] / 5], [0, 0]);
+  return { w, h, t: 1.1, dt: 1 / 30, hands: [{ pts, palm }],
+    face: { pt: i => [...m(cpt(i)), 0], top, chin, nose: m(cpt(1)), eyes: [m(eyeC(0)), m(eyeC(1))].sort((a, b) => a[0] - b[0]), size, roll: 0, up: [(top[0] - chin[0]) / size, (top[1] - chin[1]) / size], yaw: 0 } };
+}
+function thumb(d) {
+  const c = mkCanvas(220, 220), x = c.getContext('2d');
+  if (d.kind !== 'scene') {
+    const li = mkCanvas(), lp = mkCanvas();
+    try { d.draw((d.kind === 'ink' ? li : lp).getContext('2d'), d.anchor()); } catch (e) { throw new Error(`${d.name}: draw() failed: ${e.message}`); }
     const full = mkCanvas(); composite(full.getContext('2d'), TEX, li, lp);
-    x.drawImage(full, crop, crop * 0.6, cs, cs, 0, 0, 220, 220);
-    card.appendChild(c);
-    const n = document.createElement('span'); n.textContent = d.name; card.appendChild(n);
-    const k = document.createElement('i'); k.textContent = d.kind === 'ink' ? 'tattoo' : 'paint'; if (d.kind === 'paint') k.className = 'paint'; card.appendChild(k);
-    card.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', d.id); e.dataTransfer.effectAllowed = 'copy'; });
-    card.addEventListener('click', () => stamp(d));
-    box.appendChild(card);
+    x.drawImage(full, CROP, CROP * 0.6, CS, CS, 0, 0, 220, 220);
+    return c;
+  }
+  if (!faceOnly) { faceOnly = mkCanvas(); const fx = faceOnly.getContext('2d'); facePath(fx); fx.clip(); fx.drawImage(template, 0, 0); }
+  const f = mkCanvas(220, 220), b = mkCanvas(220, 220);
+  try { d.frame(f.getContext('2d'), b.getContext('2d'), fakeState(220, 220)); } catch (e) { throw new Error(`${d.name}: frame() failed: ${e.message}`); }
+  x.fillStyle = '#e9e7e4'; x.fillRect(0, 0, 220, 220);
+  x.drawImage(b, 0, 0); x.drawImage(faceOnly, 220 * 0.23, 220 * 0.3, 220 * 0.55, 220 * 0.55); x.drawImage(f, 0, 0);
+  return c;
+}
+
+const T0 = performance.now();
+function sceneState(dt) {
+  const s = { w: SW, h: SH, t: (performance.now() - T0) / 1000, dt, face: null, hands };
+  if (!hasFace) return s;
+  const pt = i => [proj[3 * i] + SW / 2, SH / 2 - proj[3 * i + 1], proj[3 * i + 2]];
+  const avg = ids => ids.reduce((a, i) => { const p = pt(i); return [a[0] + p[0] / ids.length, a[1] + p[1] / ids.length]; }, [0, 0]);
+  const top = pt(10).slice(0, 2), chin = pt(152).slice(0, 2), nose = pt(1).slice(0, 2), size = d2(top, chin) || 1;
+  const eyes = [avg(EYE_A), avg(EYE_B)].sort((a, b) => a[0] - b[0]), ed = d2(eyes[0], eyes[1]) || 1;
+  const ex = (eyes[1][0] - eyes[0][0]) / ed, ey = (eyes[1][1] - eyes[0][1]) / ed, mid = [(eyes[0][0] + eyes[1][0]) / 2, (eyes[0][1] + eyes[1][1]) / 2];
+  const yaw = Math.max(-1, Math.min(1, ((nose[0] - mid[0]) * ex + (nose[1] - mid[1]) * ey) / ed * 2.5));
+  s.face = { pt, top, chin, nose, eyes, size, roll: Math.atan2(ey, ex), up: [(top[0] - chin[0]) / size, (top[1] - chin[1]) / size], yaw };
+  return s;
+}
+function runScene(dt) {
+  const list = comparing ? [] : activeScene();
+  frontQuad.visible = list.length > 0; uniforms.uBackOn.value = list.length ? 1 : 0;
+  if (!list.length) return;
+  sceneFX.clearRect(0, 0, SW, SH); sceneBX.clearRect(0, 0, SW, SH);
+  const s = sceneState(dt);
+  for (const d of list) {
+    sceneFX.save(); sceneBX.save();
+    try { d.frame(sceneFX, sceneBX, s); } catch (e) { active.delete(d.id); syncCards(); flash(`${d.name} stopped: ${e.message}`, 4000); }
+    sceneFX.restore(); sceneBX.restore();
+  }
+  sceneFTex.needsUpdate = true; sceneBTex.needsUpdate = true;
+}
+
+function loadMine() {
+  mine = []; broken = [];
+  for (const e of store.get('plugins', [])) {
+    try { const d = compile(e.src).list[0]; d.id = e.id; d.src = e.src; mine.push({ id: e.id, src: e.src, d }); }
+    catch (err) { broken.push(e); console.warn('Skipped a saved design:', err.message); }
   }
 }
-const byId = id => DESIGNS.find(d => d.id === id);
+function toggleScene(d) { active.has(d.id) ? active.delete(d.id) : active.add(d.id); ensureExtras(); syncCards(); }
+function syncCards() { document.querySelectorAll('#designs .card').forEach(c => c.classList.toggle('on', active.has(c.dataset.id))); }
+function removeDesign(d) {
+  const m = mine.find(m => m.d === d);
+  if (m) { if (!confirm(`Delete ${d.name}?`)) return; mine.splice(mine.indexOf(m), 1); saveMine(); }
+  else { hidden.add(d.id); saveHidden(); }
+  active.delete(d.id); buildCards();
+}
+function buildCards() {
+  const box = $('#designs'); box.innerHTML = '';
+  for (const d of allDesigns()) {
+    const own = mine.some(m => m.d === d);
+    const card = document.createElement('div'); card.className = 'card'; card.draggable = true; card.dataset.id = d.id;
+    card.appendChild(d.thumb ||= thumb(d));
+    const n = document.createElement('span'); n.textContent = d.name; card.appendChild(n);
+    const k = document.createElement('i'); k.textContent = (own ? 'mine · ' : '') + KINDS[d.kind]; k.className = own ? 'mine' : d.kind === 'paint' ? 'paint' : d.kind === 'scene' ? 'obj' : ''; card.appendChild(k);
+    const acts = document.createElement('div'); acts.className = 'acts';
+    const bEdit = document.createElement('button'); bEdit.textContent = '✎'; bEdit.title = 'Change with AI';
+    const bDel = document.createElement('button'); bDel.textContent = '×'; bDel.title = own ? 'Delete' : 'Hide';
+    bEdit.onclick = e => { e.stopPropagation(); openSheet(d); };
+    bDel.onclick = e => { e.stopPropagation(); removeDesign(d); };
+    acts.append(bEdit, bDel); card.appendChild(acts);
+    card.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', d.id); e.dataTransfer.effectAllowed = 'copy'; });
+    card.addEventListener('click', () => d.kind === 'scene' ? toggleScene(d) : stamp(d));
+    box.appendChild(card);
+  }
+  const hb = $('#btnHidden'); hb.hidden = !hidden.size; hb.textContent = `Show ${hidden.size} hidden`;
+  syncCards();
+}
+$('#btnHidden').onclick = () => { hidden.clear(); saveHidden(); buildCards(); };
+
+function buildPrompt(want, d) {
+  const fence = '```';
+  const ex = id => sourceOf(DESIGNS.find(e => e.id === id));
+  return `You are writing a design plugin for a webcam face paint app. It tracks the user's face (and, when asked for, their hands and body outline) and draws designs on them live, including inside video calls.
+
+What I want: ${want || '(describe it here)'}
+${d ? `\nChange this existing design. Keep its name unless I asked for a new one:\n${fence}js\n${sourceOf(d)}\n${fence}\n` : ''}
+Reply with exactly one ${fence}js code block holding one object literal wrapped in parentheses, like the examples below. Plain JavaScript only: no imports, no network requests, no external images or fonts, no DOM access. Give it a short name.
+
+## Kinds
+
+kind: 'ink'    A tattoo. Multiplied onto the skin, so dark colours work and white or pale colours vanish.
+kind: 'paint'  Opaque face paint, shaded by the skin's light. Use it for light or bright colours and for masks.
+kind: 'scene'  Objects on the screen around the person: hats, halos, props held in the hand, things orbiting the head. Redrawn every frame.
+
+## ink and paint
+
+Drawn once, when the user clicks the design or drops it on their face, onto a 1024 x 1024 flat map of the face. The map is wrapped onto the face in 3D, so whatever is drawn on it follows the head.
+
+  anchor: () => [x, y]    Default position on the map. Optional.
+  draw(x, [cx, cy]) { }   x is a CanvasRenderingContext2D for the map. [cx, cy] is the anchor, or the spot where the user dropped the design. Draw around it.
+  whole: true             Optional. Ignores the drop spot (for masks and full-face designs).
+
+The map is laid out like a mirror: forehead at the top, chin at the bottom, the user's right side on the right. Only pixels inside the face outline show, nothing beyond the jaw or hairline (use 'scene' for those). Text reads backwards to other people unless you mirror it: x.save(); x.translate(cx, cy); x.scale(-1, 1); x.fillText(text, 0, 0); x.restore();
+
+Helpers in scope, use them directly:
+  TEX                1024
+  cpt(i)             [x, y] of MediaPipe face mesh landmark i (0 to 467) on the map. Useful ones: 1 nose tip, 2 below the nose, 0 top of the upper lip, 13 and 14 inner lips, 17 bottom of the lower lip, 61 and 291 mouth corners, 129 and 358 nostril wings, 10 top of the forehead, 151 mid forehead, 9 between the brows, 152 chin, 50 and 280 cheeks, 234 and 454 sides of the face, 33 and 263 outer eye corners, 133 and 362 inner eye corners.
+  eyeC(0), eyeC(1)   centres of the two eyes
+  outward(s)         +1 or -1, the x direction pointing away from the nose for eye s
+  U()                distance between the eye centres, about ${Math.round(U())}. Size and offset everything in multiples of U() so it fits the face.
+  EYE_A, EYE_B, LIPS_OUT, LIPS_IN, BROW_A, BROW_B   landmark index lists
+  centroid(ids)      average point of a list of landmarks
+  d2(a, b)           distance between two points
+  polyPath(x, ids, grow)   path through those landmarks, scaled by grow around their centre
+  facePath(x)        path covering the whole face, for x.clip()
+  fillFace(x, color) fill the whole face
+  cut(x, ids, grow)  erase inside a landmark outline, for example cut(x, LIPS_IN, 1)
+  cutEyes(x, grow)   erase both eyes so they show through paint
+  cowl(x, color, sheen)    fill the upper face like a superhero cowl
+  star(x, cx, cy, r) filled five point star
+  taperStroke(x, [p0, p1, p2] or [p0, p1, p2, p3], width)   curved brush stroke that tapers to a point
+
+## scene
+
+  needs: ['hands'] and/or ['person']   Optional. Loads hand tracking or a person cut-out. Each costs some speed, so ask only for what you use.
+  frame(front, back, s) { }            Called every frame. front and back are CanvasRenderingContext2D the size of the video, already cleared. front draws over everything. back draws behind the person when needs has 'person'; without it, back only goes behind the face.
+
+  s.w, s.h    video size in pixels
+  s.t         seconds since start, for animation. s.dt is seconds since the last frame.
+  s.face      null when no face is visible, otherwise:
+    pt(i)     [x, y, z] of face landmark i in video pixels (z grows towards the camera)
+    top, chin, nose    [x, y] of the top of the forehead, the chin and the nose tip
+    eyes      [[x, y], [x, y]], left one first
+    size      face height in pixels, forehead to chin
+    roll      head tilt in radians, 0 when upright
+    up        unit vector [x, y] from the chin towards the top of the head
+    yaw       roughly -1 to 1, 0 when facing the camera
+  s.hands     array, empty when no hands are visible or needs lacks 'hands'. Each hand has pts (21 MediaPipe hand landmarks as [x, y, z]: 0 wrist, 4 thumb tip, 8 index tip, 12 middle tip, 16 ring tip, 20 pinky tip, 5 9 13 17 knuckles) and palm [x, y].
+
+Always handle s.face being null and s.hands being empty. Keep frame() fast: no getImageData, no heavy loops. Text drawn normally reads correctly. Size things relative to s.face.size.
+
+## Example: ink
+${fence}js
+${ex('tear')}
+${fence}
+
+## Example: scene
+${fence}js
+${ex('halo')}
+${fence}
+`;
+}
+
+let remix = null;
+function openSheet(d = null) {
+  remix = d;
+  $('#aiTitle').textContent = d ? `Change ${d.name} with AI` : 'Add a design with AI';
+  $('#aiWant').value = ''; $('#aiWant').placeholder = d ? 'Make it bigger and gold' : 'A Charlie Chaplin moustache';
+  $('#aiPaste').value = ''; $('#aiErr').textContent = ''; $('#aiCopied').textContent = ''; $('#aiPrompt').hidden = true;
+  $('#aiReplaceRow').hidden = !d; $('#aiReplaceName').textContent = d ? d.name : ''; $('#aiReplace').checked = true;
+  $('#aiExport').hidden = !mine.length; $('#aiExport').textContent = `Copy my designs (${mine.length})`;
+  $('#sheet').hidden = false; $('#aiWant').focus();
+}
+const closeSheet = () => { $('#sheet').hidden = true; };
+$('#btnAdd').onclick = () => openSheet();
+$('#aiClose').onclick = closeSheet;
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+async function copyOut(text, done) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch { }
+  if (!ok) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch { } t.remove(); }
+  const box = $('#aiPrompt');
+  if (ok) { $('#aiCopied').textContent = done; box.hidden = true; }
+  else { $('#aiCopied').textContent = 'Copy this yourself:'; box.value = text; box.hidden = false; box.select(); }
+}
+$('#aiCopy').onclick = () => copyOut(buildPrompt($('#aiWant').value.trim(), remix), 'Copied. Paste it into your chat.');
+$('#aiExport').onclick = () => copyOut(`[\n${mine.map(m => m.src).join(',\n')}\n]`, 'Copied. Paste it into Add with AI on the other page.');
+$('#aiAdd').onclick = () => {
+  let res;
+  try { res = compile($('#aiPaste').value); } catch (e) { $('#aiErr').textContent = e.message; return; }
+  const single = res.list.length === 1, added = [], fresh = [];
+  res.list.forEach((d, i) => {
+    const src = single ? res.code : serialize(d), old = single && remix && $('#aiReplace').checked ? remix : null;
+    const ownOld = old && mine.find(m => m.d === old);
+    if (ownOld) { d.id = ownOld.id; d.src = src; ownOld.src = src; ownOld.d = d; }
+    else {
+      d.id = 'u' + Date.now().toString(36) + i; d.src = src; fresh.push({ id: d.id, src, d });
+      if (old) { hidden.add(old.id); active.delete(old.id); if (old.kind === 'scene') active.add(d.id); }
+    }
+    added.push(d);
+  });
+  mine.unshift(...fresh); saveMine(); saveHidden(); closeSheet();
+  if (single) { const d = added[0]; if (d.kind === 'scene') active.add(d.id); else stamp(d); ensureExtras(); }
+  buildCards();
+  flash(`Added ${added.map(d => d.name).join(', ')}`, 2500);
+};
 function dropZone(el, cls, toTex) {
   el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add(cls); });
   el.addEventListener('dragleave', () => el.classList.remove(cls));
   el.addEventListener('drop', e => {
     e.preventDefault(); el.classList.remove(cls);
     const d = byId(e.dataTransfer.getData('text/plain')); if (!d) return;
+    if (d.kind === 'scene') return toggleScene(d);
     const p = toTex(e);
-    if (el === stage && !p && !d.whole) { $('#status').textContent = 'Drop it on your face'; setTimeout(() => $('#status').textContent = '', 1500); return; }
+    if (el === stage && !p && !d.whole) { flash('Drop it on your face', 1500); return; }
     stamp(d, p);
   });
 }
@@ -714,10 +1108,11 @@ function tick(now) {
   if (!mode) return;
   if (mode === 'demo') { stepDemo(dt); updateFace(demo.lm, false); }
   else if (video.readyState >= 2 && landmarker) {
-    if (video.currentTime !== lastVT) { lastVT = video.currentTime; lastRes = landmarker.detectForVideo(video, now); }
+    if (video.currentTime !== lastVT) { lastVT = video.currentTime; lastRes = landmarker.detectForVideo(video, now); detectExtras(video, now, true); }
     updateFace(lastRes?.faceLandmarks?.[0] || null, true);
-    if (!comparing) $('#status').textContent = hasFace ? '' : 'Looking for your face…';
+    if (!comparing) setStatus(hasFace ? '' : 'Looking for your face…');
   }
+  runScene(dt);
   if (comparing) renderCompare();
   else {
     renderer.setViewport(0, 0, glc.clientWidth, glc.clientHeight);

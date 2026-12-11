@@ -13,7 +13,7 @@
   const bOn = btn('On', 'Turn the effect on or off'), bMin = btn('–', 'Hide the panel, keep painting live'), bX = btn('×', 'Turn off and close');
   bar.append(title, note, bOn, bMin, bX);
   const frame = el('iframe', { border: '0', flex: '1', width: '100%', background: '#f7f6f4' });
-  frame.src = BASE + '?embed';
+  frame.allow = 'clipboard-write'; frame.src = BASE + '?embed';
   box.append(bar, frame);
   document.documentElement.appendChild(box);
 

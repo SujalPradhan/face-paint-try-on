@@ -22,7 +22,20 @@ The bookmark wraps the page's camera, sends each frame to this app running in a 
 
 ## Designs
 
-Tattoos: teardrop, star trio, tribal cheek, forehead mandala, rose, lightning, heart, constellation, watercolour butterfly, script, dotwork moon, freckles. Face paint: war paint, festival gems, clown, skull, bat mask, spider mask, iron mask, star captain, Joker.
+Objects: halo, orbiting bulbs (pass behind you), lightsaber (held in your hand). Tattoos: teardrop, star trio, tribal cheek, forehead mandala, rose, lightning, heart, constellation, watercolour butterfly, script, dotwork moon, freckles. Face paint: war paint, festival gems, clown, skull, bat mask, spider mask, iron mask, star captain, Joker.
+
+Click an object to turn it on or off. Objects that use hand tracking or the person cut-out load those models the first time you turn them on.
+
+## Make your own with AI
+
+Every design is a plugin, and you can add, change or remove them.
+
+1. Click **+ Add with AI**, say what you want ("a Charlie Chaplin moustache") and click **Copy prompt**.
+2. Paste the prompt into ChatGPT or Claude, then paste its reply back and click **Add**.
+
+Hover a card for **✎** (change it with AI, optionally replacing the original) and **×** (hide a built-in, delete your own). **Show hidden** brings built-ins back.
+
+Your designs are saved in this browser. The site and the Meet panel keep separate lists, so use **Copy my designs** in the dialog and paste it into **Add with AI** on the other one. Pasted code runs on the page, so only paste code from your own chat.
 
 ## Run locally
 
@@ -36,3 +49,4 @@ Then open http://localhost:8000. The camera needs localhost or https.
 
 - The face mesh stops near the hairline and jaw, so full-face paints end there.
 - Paint does not cover the inside of the mouth.
+- Hand tracking costs a few frames a second (about 28 down to 22 in testing).
