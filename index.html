@@ -147,13 +147,9 @@
 <div class="sheet" id="sheet" hidden>
   <div>
     <h2 id="aiTitle">Add a design with AI</h2>
-    <p>1. Say what you want, then hit Make it. Or copy the prompt into ChatGPT or Claude.</p>
+    <p>1. Say what you want, then copy the prompt into ChatGPT or Claude.</p>
     <input type="text" id="aiWant" placeholder="A Charlie Chaplin moustache">
-    <div class="acts"><button id="aiMake">Make it</button><button class="ghost" id="aiCopy">Copy prompt</button><span class="muted" id="aiCopied"></span></div>
-    <div id="aiTokRow" hidden>
-      <p>Sign in at <a href="https://llmfoundry.straive.com/" target="_blank" rel="noopener">llmfoundry.straive.com</a> and try again, or paste your LLM Foundry token.</p>
-      <input type="text" id="aiTok" placeholder="LLM Foundry token" autocomplete="off">
-    </div>
+    <div class="acts"><button id="aiCopy">Copy prompt</button><span class="muted" id="aiCopied"></span></div>
     <textarea id="aiPrompt" readonly hidden></textarea>
     <p>2. Paste the reply here.</p>
     <textarea id="aiPaste" placeholder="Paste the code from the reply"></textarea>
@@ -986,7 +982,7 @@ function openSheet(d = null) {
   remix = d;
   $('#aiTitle').textContent = d ? `Change ${d.name} with AI` : 'Add a design with AI';
   $('#aiWant').value = ''; $('#aiWant').placeholder = d ? 'Make it bigger and gold' : 'A Charlie Chaplin moustache';
-  $('#aiPaste').value = ''; $('#aiErr').textContent = ''; $('#aiCopied').textContent = ''; $('#aiPrompt').hidden = true; $('#aiTokRow').hidden = true;
+  $('#aiPaste').value = ''; $('#aiErr').textContent = ''; $('#aiCopied').textContent = ''; $('#aiPrompt').hidden = true;
   $('#aiReplaceRow').hidden = !d; $('#aiReplaceName').textContent = d ? d.name : ''; $('#aiReplace').checked = true;
   $('#aiExport').hidden = !mine.length; $('#aiExport').textContent = `Copy my designs (${mine.length})`;
   $('#sheet').hidden = false; $('#aiWant').focus();
@@ -1004,38 +1000,6 @@ async function copyOut(text, done) {
   else { $('#aiCopied').textContent = 'Copy this yourself:'; box.value = text; box.hidden = false; box.select(); }
 }
 $('#aiCopy').onclick = () => copyOut(buildPrompt($('#aiWant').value.trim(), remix), 'Copied. Paste it into your chat.');
-async function llm(messages) {
-  const tok = $('#aiTok').value.trim() || store.get('llmToken', '');
-  const r = await fetch('https://llmfoundry.straive.com/openai/v1/chat/completions', {
-    method: 'POST', credentials: tok ? 'omit' : 'include',
-    headers: { 'Content-Type': 'application/json', ...(tok && { Authorization: `Bearer ${tok}:face-paint` }) },
-    body: JSON.stringify({ model: 'gpt-4.1', messages }),
-  });
-  if (r.status === 401 || r.status === 403) { store.set('llmToken', ''); throw Object.assign(new Error('Sign in to LLM Foundry first.'), { auth: true }); }
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error?.message || `LLM Foundry error ${r.status}`);
-  if (tok) store.set('llmToken', tok);
-  return j.choices?.[0]?.message?.content || '';
-}
-$('#aiMake').onclick = async () => {
-  const want = $('#aiWant').value.trim(), b = $('#aiMake');
-  if (!want) { $('#aiErr').textContent = 'Say what you want first.'; $('#aiWant').focus(); return; }
-  const msgs = [{ role: 'user', content: buildPrompt(want, remix) }];
-  b.disabled = true; $('#aiErr').textContent = '';
-  try {
-    for (let i = 0; i < 2; i++) {
-      $('#aiCopied').textContent = i ? 'Fixing an error…' : 'Making it…';
-      const reply = await llm(msgs);
-      $('#aiPaste').value = reply;
-      try { compile(reply); return $('#aiAdd').onclick(); }
-      catch (e) { $('#aiErr').textContent = e.message; msgs.push({ role: 'assistant', content: reply }, { role: 'user', content: `${e.message}\nFix it and reply with the whole corrected code block.` }); }
-    }
-  } catch (e) {
-    const auth = e.auth || e instanceof TypeError;
-    $('#aiTokRow').hidden = !auth;
-    $('#aiErr').textContent = auth ? (e.auth ? e.message : 'Could not reach LLM Foundry. Check you are signed in and on the Straive network.') : e.message;
-  } finally { b.disabled = false; $('#aiCopied').textContent = ''; }
-};
 $('#aiExport').onclick = () => copyOut(`[\n${mine.map(m => m.src).join(',\n')}\n]`, 'Copied. Paste it into Add with AI on the other page.');
 $('#aiAdd').onclick = () => {
   let res;
